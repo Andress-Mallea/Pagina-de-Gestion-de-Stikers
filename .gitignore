@@ -1,0 +1,6 @@
+estructura_backends.md
+backend_final.md
+.env
+.venv/
+__pycache__/
+*.pem
