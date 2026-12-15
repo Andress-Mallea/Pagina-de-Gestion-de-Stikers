@@ -3,17 +3,18 @@ from uuid import uuid4
 
 from app.common.auth import AuthUser
 from app.common.django_client import DjangoInventoryClient
-from app.common.errors import BusinessRuleError, ConflictError, NotFoundError, ValidationError
+from app.common.errors import BusinessRuleError, ConflictError, NotFoundError, ValidationError, ForbiddenError
 from app.common.pagination import PaginationParams, build_paginated_response
 from app.dtos.venta_dto import (
     AnularVentaDTO,
     CreateVentaDTO,
     VentaFilterDTO,
     serialize_venta,
+    serialize_comprobante_cliente
 )
 from app.models import Venta, VentaItem
 from app.repositories.venta_repository import VentaRepository
-from app.rules_config import CATEGORIA_ARTE_GRANDE
+from app.rules_config import CATEGORIA_ARTE_GRANDE, FERIA_ESTADOS_PERMITE_ANULACION
 from app.services.feria_state import FeriaStateMachine
 from app.services.pricing_strategy import PricingItemSpec, resolve_pricing_strategy
 
@@ -222,3 +223,42 @@ class VentaService:
         cat_ids = {item.categoria_id for item in venta.items}
         categorias_map = self.repo.get_categorias_by_ids(cat_ids)
         return serialize_venta(venta, categorias_map)
+    def list_mis_comprobantes(self, actor: AuthUser, pagination: PaginationParams) -> dict:
+        rows, total = self.repo.list_comprobantes_by_cliente(actor.id, pagination)
+        cat_ids = {item.categoria_id for venta, _feria in rows for item in venta.items}
+        categorias_map = self.repo.get_categorias_by_ids(cat_ids)
+
+        return build_paginated_response(
+            rows,
+            total,
+            pagination,
+            lambda row: serialize_comprobante_cliente(
+                row[0],
+                row[1],
+                categorias_map,
+                puede_devolver=(row[1].estado in FERIA_ESTADOS_PERMITE_ANULACION and row[0].estado == "ACTIVA"),
+            ),
+        )
+
+    def get_mi_comprobante(self, venta_id: int, actor: AuthUser) -> dict:
+        found = self.repo.get_venta_with_feria(venta_id)
+        if not found:
+            raise NotFoundError("El comprobante solicitado no existe.", "VENTA_NO_ENCONTRADA")
+        venta, feria = found
+
+        # RN-14: bloquea acceso a comprobantes de otro cliente o ventas anónimas
+        if venta.cliente_id != actor.id:
+            raise ForbiddenError(
+                mensaje="No tienes permiso para ver o modificar recursos de otro cliente ni datos internos del negocio.",
+                codigo="ACCESO_PRIVADO_DENEGADO",
+                campo=None,
+            )
+
+        cat_ids = {item.categoria_id for item in venta.items}
+        categorias_map = self.repo.get_categorias_by_ids(cat_ids)
+        return serialize_comprobante_cliente(
+            venta,
+            feria,
+            categorias_map,
+            puede_devolver=(feria.estado in FERIA_ESTADOS_PERMITE_ANULACION and venta.estado == "ACTIVA"),
+        )
