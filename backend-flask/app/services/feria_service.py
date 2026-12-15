@@ -1,0 +1,64 @@
+from app.common.errors import BusinessRuleError, NotFoundError
+from app.common.pagination import PaginationParams, build_paginated_response
+from app.dtos.feria_dto import (
+    ChangeFeriaEstadoDTO,
+    CreateFeriaDTO,
+    FeriaFilterDTO,
+    serialize_feria,
+)
+from app.models import Feria
+from app.repositories.feria_repository import FeriaRepository
+from app.services.feria_state import RN03_MENSAJE, FeriaStateMachine
+
+
+class FeriaService:
+    """Casos de uso de ferias y ciclo de vida RN-03 (sin dependencias HTTP)."""
+
+    def __init__(self, repo: FeriaRepository | None = None) -> None:
+        self.repo = repo or FeriaRepository()
+
+    def list_ferias(self, filters: FeriaFilterDTO, pagination: PaginationParams) -> dict:
+        items, total = self.repo.list_paginated(filters, pagination)
+        return build_paginated_response(items, total, pagination, serialize_feria)
+
+    def get_feria(self, feria_id: int) -> dict:
+        feria = self.repo.get_by_id(feria_id)
+        if not feria:
+            raise NotFoundError("La feria solicitada no existe.", "FERIA_NO_ENCONTRADA")
+        return serialize_feria(feria)
+
+    def create_feria(self, dto: CreateFeriaDTO) -> dict:
+        feria = Feria(
+            nombre=dto.nombre,
+            ciudad=dto.ciudad,
+            fecha_inicio=dto.fecha_inicio,
+            fecha_fin=dto.fecha_fin,
+            cierre_dia_1=dto.cierre_dia_1,
+            estado="POSTULADA",
+        )
+        self.repo.add(feria)
+        self.repo.commit()
+        return serialize_feria(feria)
+
+    def change_estado(
+        self,
+        feria_id: int,
+        dto: ChangeFeriaEstadoDTO,
+        *,
+        allow_liquidada_direct: bool = False,
+    ) -> dict:
+        feria = self.repo.get_by_id(feria_id)
+        if not feria:
+            raise NotFoundError("La feria solicitada no existe.", "FERIA_NO_ENCONTRADA")
+
+        if dto.estado == "LIQUIDADA" and not allow_liquidada_direct:
+            raise BusinessRuleError(
+                mensaje=RN03_MENSAJE,
+                codigo="TRANSICION_FERIA_INVALIDA",
+                campo="estado",
+            )
+
+        FeriaStateMachine.validate_transition(feria.estado, dto.estado)
+        feria.estado = dto.estado
+        self.repo.commit()
+        return serialize_feria(feria)

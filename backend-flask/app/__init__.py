@@ -27,7 +27,9 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     from app import models as _models  # noqa: F401
 
     _register_error_handlers(app)
+    from app.routes.ferias import ferias_bp
 
+    app.register_blueprint(ferias_bp)
     @app.get("/api/health")
     def health_check():
         schema = db.session.execute(
