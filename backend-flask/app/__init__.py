@@ -41,6 +41,9 @@ def create_app(config_overrides: dict | None = None) -> Flask:
 
     app.register_blueprint(reservas_bp)
     app.register_blueprint(cliente_bp)
+    from app.routes.admin import admin_bp
+
+    app.register_blueprint(admin_bp)
     @app.get("/api/health")
     def health_check():
         schema = db.session.execute(
