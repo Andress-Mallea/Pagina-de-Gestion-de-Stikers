@@ -10,7 +10,7 @@ import { LoadingState } from '../shared/ui/LoadingState';
 import { Layout } from './Layout';
 import { ROLES, getDefaultRouteForRole } from './roleConfig';
 
-// Cliente (PR 3)
+// Cliente
 const PublicCatalogPage = lazy(() =>
   import('../features/cliente/pages/PublicCatalogPage').then((m) => ({
     default: m.PublicCatalogPage,
@@ -21,9 +21,9 @@ const CatalogoPage = lazy(() =>
     default: m.CatalogoPage,
   })),
 );
-const MisReservasEncargosPage = lazy(() =>
-  import('../features/cliente/pages/MisReservasEncargosPage').then((m) => ({
-    default: m.MisReservasEncargosPage,
+const MisEncargosPage = lazy(() =>
+  import('../features/cliente/pages/MisEncargosPage').then((m) => ({
+    default: m.MisEncargosPage,
   })),
 );
 const MisComprobantesPage = lazy(() =>
@@ -32,7 +32,7 @@ const MisComprobantesPage = lazy(() =>
   })),
 );
 
-// Productor (PR 4)
+// Productor
 const MisDisenosPage = lazy(() =>
   import('../features/productor/pages/MisDisenosPage').then((m) => ({
     default: m.MisDisenosPage,
@@ -49,7 +49,7 @@ const EncargosProductorPage = lazy(() =>
   })),
 );
 
-// Gestor de Inventario (PR 5)
+// Gestor de Inventario (Conteos y Mermas; reservas retiradas del alcance)
 const ConteosFeriaPage = lazy(() =>
   import('../features/inventario/pages/ConteosFeriaPage').then((m) => ({
     default: m.ConteosFeriaPage,
@@ -60,13 +60,8 @@ const MermasStockPage = lazy(() =>
     default: m.MermasStockPage,
   })),
 );
-const ReservasStandPage = lazy(() =>
-  import('../features/inventario/pages/ReservasStandPage').then((m) => ({
-    default: m.ReservasStandPage,
-  })),
-);
 
-// Cajera (PR 6)
+// Cajera
 const PosFeriaPage = lazy(() =>
   import('../features/cajera/pages/PosFeriaPage').then((m) => ({
     default: m.PosFeriaPage,
@@ -83,7 +78,7 @@ const FinanzasFeriaPage = lazy(() =>
   })),
 );
 
-// Panel propio de Administración (PR 7)
+// Panel propio de Administración
 const AdminInventarioRankingPage = lazy(() =>
   import('../features/admin/pages/AdminInventarioRankingPage').then((m) => ({
     default: m.AdminInventarioRankingPage,
@@ -186,10 +181,6 @@ export const router = createBrowserRouter([
                 path: 'mermas',
                 element: withSuspense(<MermasStockPage />),
               },
-              {
-                path: 'reservas',
-                element: withSuspense(<ReservasStandPage />),
-              },
             ],
           },
 
@@ -204,8 +195,12 @@ export const router = createBrowserRouter([
                 element: withSuspense(<CatalogoPage />),
               },
               {
+                path: 'encargos',
+                element: withSuspense(<MisEncargosPage />),
+              },
+              {
                 path: 'reservas-encargos',
-                element: withSuspense(<MisReservasEncargosPage />),
+                element: <Navigate to="/cliente/encargos" replace />,
               },
               {
                 path: 'comprobantes',
@@ -214,7 +209,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 5. ADMIN (Panel propio de 3 vistas, sin admin por defecto de Django)
+          // 5. ADMIN (Panel propio de 3 vistas)
           {
             path: '/admin',
             element: <RoleGuard allowedRoles={[ROLES.ADMIN]} />,

@@ -37,7 +37,6 @@ export const ROLE_NAVIGATION = {
     items: [
       { to: '/inventario/conteos', label: 'Conteos Pre/Post Feria' },
       { to: '/inventario/mermas', label: 'Mermas' },
-      { to: '/inventario/reservas', label: 'Reservas en Stand' },
     ],
   },
   [ROLES.CLIENTE]: {
@@ -45,7 +44,7 @@ export const ROLE_NAVIGATION = {
     defaultRoute: '/cliente/catalogo',
     items: [
       { to: '/cliente/catalogo', label: 'Catálogo y Reglas' },
-      { to: '/cliente/reservas-encargos', label: 'Mis Reservas y Encargos' },
+      { to: '/cliente/encargos', label: 'Mis Encargos' },
       { to: '/cliente/comprobantes', label: 'Mis Comprobantes' },
     ],
   },

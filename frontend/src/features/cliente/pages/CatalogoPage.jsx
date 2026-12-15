@@ -3,13 +3,13 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { useServerTableParams } from '../../../shared/hooks/useServerTableParams';
-import { Button, DataTable, StatusBadge } from '../../../shared/ui';
+import { Button, DataTable, ImageThumbnail, Modal, StatusBadge } from '../../../shared/ui';
 import { formatCurrency } from '../../../shared/utils/formatters';
+import { extractImageUrl } from '../../../shared/utils/media';
 import { useAuth } from '../../auth/context/AuthContext';
 import { fetchCatalogo, fetchCategorias } from '../api/clienteApi';
 import { EncargoModal } from '../components/EncargoModal';
 import { ReglasArtistaBanner } from '../components/ReglasArtistaBanner';
-import { ReservaModal } from '../components/ReservaModal';
 import styles from '../styles/Cliente.module.css';
 
 export function CatalogoPage({ isPublic = false }) {
@@ -25,17 +25,16 @@ export function CatalogoPage({ isPublic = false }) {
   const [searchInput, setSearchInput] = useState(table.filters.q);
   const debouncedSearch = useDebouncedValue(searchInput, 300);
 
-  const [reservaTarget, setReservaTarget] = useState(null);
-  const [openEncargoModal, setOpenEncargoModal] = useState(false);
+  // null = cerrado | {} = nuevo encargo libre | row = encargo preseleccionado de ese diseño
+  const [encargoTarget, setEncargoTarget] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null); // { src, alt }
 
-  // Sincroniza el texto buscado con el filtro en URL sin disparar requests por tecla
   useEffect(() => {
     if (debouncedSearch !== table.filters.q) {
       table.setFilter('q', debouncedSearch);
     }
   }, [debouncedSearch, table.filters.q, table.setFilter]);
 
-  // Refleja limpiezas externas de URL (ej. botón "Limpiar filtros" o botón Atrás)
   useEffect(() => {
     setSearchInput(table.filters.q);
   }, [table.filters.q]);
@@ -56,6 +55,18 @@ export function CatalogoPage({ isPublic = false }) {
 
   const columns = useMemo(
     () => [
+      {
+        key: 'imagen',
+        label: 'Imagen',
+        render: (row) => (
+          <ImageThumbnail
+            src={extractImageUrl(row)}
+            alt={row.titulo || row.nombre || `Diseño #${row.id}`}
+            size="md"
+            onPreview={(src, alt) => setImagePreview({ src, alt })}
+          />
+        ),
+      },
       {
         key: 'titulo',
         label: 'Diseño',
@@ -101,7 +112,7 @@ export function CatalogoPage({ isPublic = false }) {
         key: 'disponibilidad',
         label: 'Disponibilidad',
         render: (row) => {
-          // RN-14: no mostrar stock interno numérico al cliente/público
+          // RN-14: jamás mostrar stock interno numérico al cliente/público
           const disponible =
             row.disponible !== undefined ? Boolean(row.disponible) : row.activo !== false;
           return (
@@ -118,8 +129,8 @@ export function CatalogoPage({ isPublic = false }) {
         align: 'right',
         render: (row) =>
           isCliente ? (
-            <Button size="sm" variant="secondary" onClick={() => setReservaTarget(row)}>
-              Reservar
+            <Button size="sm" variant="secondary" onClick={() => setEncargoTarget(row)}>
+              Encargar
             </Button>
           ) : (
             <Link to="/login" style={{ fontSize: '0.86rem', fontWeight: 600 }}>
@@ -137,16 +148,14 @@ export function CatalogoPage({ isPublic = false }) {
         <div>
           <h1 className={styles.title}>Catálogo de Diseños</h1>
           <p className={styles.subtitle}>
-            Explora stickers, prints, pines y llaveros disponibles para nuestras próximas ferias.
+            Explora stickers, prints, pines y llaveros disponibles, o solicita un encargo de un
+            diseño existente o personalizado.
           </p>
         </div>
 
         {isCliente && (
           <div className={styles.actionsRow}>
-            <Button variant="secondary" onClick={() => setReservaTarget({})}>
-              Nueva reserva
-            </Button>
-            <Button onClick={() => setOpenEncargoModal(true)}>Solicitar encargo</Button>
+            <Button onClick={() => setEncargoTarget({})}>Solicitar encargo</Button>
           </div>
         )}
       </div>
@@ -234,18 +243,32 @@ export function CatalogoPage({ isPublic = false }) {
       />
 
       {!isPublic && isCliente && (
-        <>
-          <ReservaModal
-            open={Boolean(reservaTarget)}
-            initialDiseno={reservaTarget?.id ? reservaTarget : null}
-            onClose={() => setReservaTarget(null)}
-          />
-          <EncargoModal
-            open={openEncargoModal}
-            onClose={() => setOpenEncargoModal(false)}
-          />
-        </>
+        <EncargoModal
+          open={Boolean(encargoTarget)}
+          initialDiseno={encargoTarget?.id ? encargoTarget : null}
+          onClose={() => setEncargoTarget(null)}
+        />
       )}
+
+      <Modal
+        open={Boolean(imagePreview)}
+        title={imagePreview?.alt || 'Vista previa'}
+        size="md"
+        onClose={() => setImagePreview(null)}
+        footer={
+          <Button variant="secondary" onClick={() => setImagePreview(null)}>
+            Cerrar
+          </Button>
+        }
+      >
+        {imagePreview && (
+          <img
+            src={imagePreview.src}
+            alt={imagePreview.alt}
+            className={styles.fullPreviewImg}
+          />
+        )}
+      </Modal>
     </div>
   );
 }

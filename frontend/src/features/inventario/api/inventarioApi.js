@@ -74,25 +74,6 @@ export function getCategoriaLabel(row, categoriasById = new Map()) {
   return '—';
 }
 
-export function getClienteLabel(row) {
-  const obj = row?.cliente && typeof row.cliente === 'object' ? row.cliente : null;
-  const id =
-    extractNumericId(row?.cliente_id) ??
-    extractNumericId(obj?.id) ??
-    extractNumericId(row?.cliente);
-
-  const nombre =
-    row?.nombre_cliente ||
-    row?.cliente_nombre ||
-    row?.cliente_email ||
-    obj?.nombre ||
-    obj?.email ||
-    (typeof row?.cliente === 'string' && !/^\d+$/.test(row.cliente.trim()) ? row.cliente : null);
-
-  if (nombre) return nombre;
-  if (id !== null) return `Cliente #${id}`;
-  return 'Cliente en stand';
-}
 
 // --- Catálogos y lookups paginados ---
 
@@ -190,35 +171,3 @@ export async function createMerma({
 }
 
 // --- Reservas en Stand (RN-10 · HU-08 · Flask) ---
-
-export async function fetchReservasFeria(feriaId, params, { signal } = {}) {
-  const data = await flaskApi.get(`/api/ferias/${Number(feriaId)}/reservas`, {
-    params,
-    signal,
-  });
-  return normalizePage(data, params?.page_size);
-}
-
-export async function createReservaStand(
-  feriaId,
-  { diseno_id, cantidad, tipo_pago, nombre_cliente },
-) {
-  return flaskApi.post(`/api/ferias/${Number(feriaId)}/reservas`, {
-    diseno_id: Number(diseno_id),
-    cantidad: Number(cantidad),
-    tipo_pago,
-    nombre_cliente: nombre_cliente.trim(),
-  });
-}
-
-export async function liberarReservasExpiradas() {
-  return flaskApi.post('/api/reservas/liberar-expiradas');
-}
-
-export async function entregarReserva(id) {
-  return flaskApi.patch(`/api/reservas/${Number(id)}/entregar`);
-}
-
-export async function cancelarReservaStand(id) {
-  return flaskApi.patch(`/api/reservas/${Number(id)}/cancelar`);
-}
