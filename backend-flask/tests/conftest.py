@@ -66,6 +66,31 @@ def app(test_rsa_keys):
         db.session.execute(text("CREATE SCHEMA ops"))
         db.session.commit()
         db.create_all()
+        db.session.execute(
+            text(
+                "INSERT INTO core.usuarios (id, email, nombre) VALUES "
+                "(1, 'admin@negocio.bo', 'Admin'), "
+                "(10, 'camille@negocio.bo', 'Camille'), "
+                "(11, 'leonardo@negocio.bo', 'Leonardo'), "
+                "(12, 'andres@negocio.bo', 'Andres'), "
+                "(20, 'cliente1@negocio.bo', 'Cliente Uno'), "
+                "(21, 'cliente2@negocio.bo', 'Cliente Dos')"
+            )
+        )
+        db.session.execute(
+            text(
+                "INSERT INTO ops.tipos_gasto (codigo, nombre) VALUES "
+                "('STAND', 'Alquiler y espacio de stand'), "
+                "('IMPRESIONES_EXTERNAS', 'Impresiones externas (artes grandes)'), "
+                "('FABRICACION_PINES_LLAVEROS', 'Fabricación de pines y llaveros'), "
+                "('MATERIA_PRIMA', 'Materia prima (papel sticker, fotográfico y cartulinas)'), "
+                "('SERVICIO_CORTE', 'Servicio de corte de stickers'), "
+                "('BOLSAS', 'Bolsas compradas para la feria'), "
+                "('TRANSPORTE', 'Transporte (preparación y día de feria)'), "
+                "('COMIDA_FERIA', 'Comida consumida durante la feria')"
+            )
+        )
+        db.session.commit()
 
     yield flask_app
 

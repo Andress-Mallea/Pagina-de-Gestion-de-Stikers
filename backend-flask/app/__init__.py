@@ -28,8 +28,11 @@ def create_app(config_overrides: dict | None = None) -> Flask:
 
     _register_error_handlers(app)
     from app.routes.ferias import ferias_bp
-
+    
     app.register_blueprint(ferias_bp)
+    from app.routes.finanzas import finanzas_bp
+
+    app.register_blueprint(finanzas_bp)
     @app.get("/api/health")
     def health_check():
         schema = db.session.execute(
