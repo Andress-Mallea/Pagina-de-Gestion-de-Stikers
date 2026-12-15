@@ -22,10 +22,15 @@ def test_health_check_opera_sobre_esquema_core(client):
 
 
 @pytest.mark.django_db
-def test_creacion_rol_en_esquema_core():
-    rol = Rol.objects.create(codigo=Rol.Codigo.PRODUCTOR, nombre="Productor")
-    assert Rol.objects.filter(id=rol.id, codigo="PRODUCTOR").exists()
-
+def test_roles_iniciales_sembrados_en_esquema_core():
+    codigos = set(Rol.objects.values_list("codigo", flat=True))
+    assert codigos == {
+        Rol.Codigo.PRODUCTOR,
+        Rol.Codigo.CAJERA,
+        Rol.Codigo.GESTOR_INVENTARIO,
+        Rol.Codigo.CLIENTE,
+        Rol.Codigo.ADMIN,
+    }
 
 def test_middleware_serializa_excepciones_con_contrato_reglas_md():
     middleware = DomainExceptionMiddleware(lambda req: None)
