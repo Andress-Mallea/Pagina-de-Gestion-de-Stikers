@@ -1,0 +1,23 @@
+# Entornos virtuales y Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+
+# Secretos y entorno local
+.env
+secrets/*.pem
+
+# Archivos temporales de inspección
+estructura.md
+estructura_backends.md
+backend_final.md
+proyecto_dump.md
+
+# Frontend / sistema
+node_modules/
+dist/
+.DS_Store
+Thumbs.db

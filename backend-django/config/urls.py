@@ -1,0 +1,15 @@
+from django.db import connection
+from django.http import JsonResponse
+from django.urls import path
+
+
+def health_check(_request):
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_schema();")
+        schema = cursor.fetchone()[0]
+    return JsonResponse({"status": "ok", "service": "django", "schema": schema})
+
+
+urlpatterns = [
+    path("api/health/", health_check, name="health-check"),
+]
