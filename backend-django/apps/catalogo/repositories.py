@@ -139,3 +139,9 @@ class CatalogoRepository:
     def save_consent(self, consentimiento: ConsentimientoDiseno) -> ConsentimientoDiseno:
         consentimiento.save()
         return consentimiento
+    def list_categorias(self) -> list[CategoriaProducto]:
+        return list(CategoriaProducto.objects.all().order_by("id"))
+
+    def save_categoria(self, categoria: CategoriaProducto) -> CategoriaProducto:
+        categoria.save(update_fields=["precio_unitario"])
+        return categoria

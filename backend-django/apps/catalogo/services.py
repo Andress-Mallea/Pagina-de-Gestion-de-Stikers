@@ -10,6 +10,8 @@ from apps.catalogo.dtos import (
     serialize_consentimiento,
     serialize_diseno_interno,
     serialize_diseno_publico,
+    UpdateCategoriaPrecioDTO,
+    serialize_categoria
 )
 from apps.catalogo.repositories import CatalogoRepository
 from common.auth import AuthUser
@@ -204,3 +206,14 @@ class CatalogoService:
             consent.activo = False
             consent.revocado_en = timezone.now()
             self.repo.save_consent(consent)
+    def list_categorias(self) -> list[dict]:
+        return [serialize_categoria(c) for c in self.repo.list_categorias()]
+
+    @transaction.atomic
+    def update_categoria_precio(self, categoria_id: int, dto: UpdateCategoriaPrecioDTO) -> dict:
+        categoria = self.repo.get_categoria_by_id(categoria_id)
+        if not categoria:
+            raise NotFoundError("La categoría de producto no existe.", "CATEGORIA_NO_ENCONTRADA", "categoria_id")
+        categoria.precio_unitario = dto.precio_unitario
+        updated = self.repo.save_categoria(categoria)
+        return serialize_categoria(updated)

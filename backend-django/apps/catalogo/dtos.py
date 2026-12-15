@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from typing import Optional
-
+from decimal import Decimal, InvalidOperation
 from common.errors import ValidationError
 
 TIPOS_DEMANDA_VALIDOS = frozenset({"REGULAR", "FAVORITO"})
@@ -242,4 +242,44 @@ def serialize_consentimiento(consentimiento) -> dict:
         "activo": consentimiento.activo,
         "otorgado_en": consentimiento.otorgado_en.isoformat(),
         "revocado_en": consentimiento.revocado_en.isoformat() if consentimiento.revocado_en else None,
+    }
+@dataclass(frozen=True)
+class UpdateCategoriaPrecioDTO:
+    precio_unitario: Decimal
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "UpdateCategoriaPrecioDTO":
+        raw = data.get("precio_unitario")
+        if raw is None or isinstance(raw, bool):
+            raise ValidationError(
+                "El campo precio_unitario es obligatorio y debe ser numérico.",
+                "PRECIO_INVALIDO",
+                "precio_unitario",
+            )
+        try:
+            precio = Decimal(str(raw)).quantize(Decimal("0.01"))
+        except InvalidOperation as exc:
+            raise ValidationError(
+                "El campo precio_unitario debe ser un número decimal válido.",
+                "PRECIO_INVALIDO",
+                "precio_unitario",
+            ) from exc
+
+        if precio <= Decimal("0.00"):
+            raise ValidationError(
+                "El precio_unitario debe ser mayor a 0.",
+                "PRECIO_INVALIDO",
+                "precio_unitario",
+            )
+        return cls(precio_unitario=precio)
+
+
+def serialize_categoria(categoria) -> dict:
+    return {
+        "id": categoria.id,
+        "codigo": categoria.codigo,
+        "nombre": categoria.nombre,
+        "precio_unitario": str(categoria.precio_unitario),
+        "aplica_promo_5x15": categoria.aplica_promo_5x15,
+        "plazo_proveedor_dias": categoria.plazo_proveedor_dias,
     }

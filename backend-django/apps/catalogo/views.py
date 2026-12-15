@@ -9,6 +9,7 @@ from apps.catalogo.dtos import (
     DisenoFilterDTO,
     GrantConsentDTO,
     UpdateDisenoDTO,
+    UpdateCategoriaPrecioDTO,
 )
 from apps.catalogo.services import CatalogoService
 from common.auth import require_roles
@@ -115,3 +116,15 @@ def consentimientos_collection_view(request, diseno_id: int):
 def consentimiento_detail_view(request, diseno_id: int, consentimiento_id: int):
     get_catalogo_service().revoke_consent(diseno_id, consentimiento_id, actor=request.auth_user)
     return HttpResponse(status=204)
+@require_GET
+def categorias_collection_view(_request):
+    items = get_catalogo_service().list_categorias()
+    return JsonResponse({"items": items}, status=200)
+
+
+@require_http_methods(["PATCH"])
+@require_roles("ADMIN", "CAJERA")
+def categoria_detail_view(request, categoria_id: int):
+    dto = UpdateCategoriaPrecioDTO.from_dict(_parse_json_body(request))
+    updated = get_catalogo_service().update_categoria_precio(categoria_id, dto)
+    return JsonResponse(updated, status=200)
