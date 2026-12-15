@@ -1,3 +1,4 @@
+export { AsyncCombobox } from './AsyncCombobox';
 export { Button } from './Button';
 export { ConfirmDialog } from './ConfirmDialog';
 export { DataTable } from './DataTable';

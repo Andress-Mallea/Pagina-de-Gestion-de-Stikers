@@ -36,9 +36,8 @@ export const ROLE_NAVIGATION = {
     defaultRoute: '/inventario/conteos',
     items: [
       { to: '/inventario/conteos', label: 'Conteos Pre/Post Feria' },
-      { to: '/inventario/mermas', label: 'Mermas y Stock' },
+      { to: '/inventario/mermas', label: 'Mermas' },
       { to: '/inventario/reservas', label: 'Reservas en Stand' },
-      { to: '/inventario/mis-disenos', label: 'Mis Diseños' },
     ],
   },
   [ROLES.CLIENTE]: {

@@ -29,6 +29,7 @@ class CreateReservaDTO:
     cantidad: int
     tipo_pago: str
     cliente_id: Optional[int] = None
+    nombre_cliente: Optional[str] = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "CreateReservaDTO":
@@ -41,15 +42,40 @@ class CreateReservaDTO:
                 "TIPO_PAGO_INVALIDO",
                 "tipo_pago",
             )
+
         raw_cliente = data.get("cliente_id")
-        cliente_id = _parse_int(raw_cliente, "cliente_id", minimo=1) if raw_cliente is not None else None
+        cliente_id = (
+            _parse_int(raw_cliente, "cliente_id", minimo=1)
+            if raw_cliente not in (None, "")
+            else None
+        )
+
+        raw_nombre = data.get("nombre_cliente")
+        nombre_cliente = None
+        if raw_nombre is not None:
+            if not isinstance(raw_nombre, str):
+                raise ValidationError(
+                    "El campo nombre_cliente debe ser texto.",
+                    "CAMPO_INVALIDO",
+                    "nombre_cliente",
+                )
+            nombre_limpio = raw_nombre.strip()
+            if nombre_limpio:
+                if len(nombre_limpio) < 2 or len(nombre_limpio) > 120:
+                    raise ValidationError(
+                        "nombre_cliente debe tener entre 2 y 120 caracteres.",
+                        "NOMBRE_CLIENTE_INVALIDO",
+                        "nombre_cliente",
+                    )
+                nombre_cliente = nombre_limpio
+
         return cls(
             diseno_id=diseno_id,
             cantidad=cantidad,
             tipo_pago=tipo_pago,
             cliente_id=cliente_id,
+            nombre_cliente=nombre_cliente,
         )
-
 
 @dataclass(frozen=True)
 class ReservaFilterDTO:
@@ -68,12 +94,12 @@ class ReservaFilterDTO:
 
         return cls(estado=estado, tipo_pago=tipo_pago)
 
-
 def serialize_reserva(reserva, feria=None, diseno_titulo: Optional[str] = None) -> dict:
     payload = {
         "id": reserva.id,
         "feria_id": reserva.feria_id,
         "cliente_id": reserva.cliente_id,
+        "nombre_cliente": reserva.nombre_cliente,
         "diseno": {
             "id": reserva.diseno_id,
             "titulo": diseno_titulo,

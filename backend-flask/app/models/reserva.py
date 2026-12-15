@@ -25,7 +25,8 @@ class Reserva(db.Model):
 
     id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
     feria_id = db.Column(db.BigInteger, db.ForeignKey("ops.ferias.id"), nullable=False)
-    cliente_id = db.Column(db.BigInteger, db.ForeignKey("core.usuarios.id"), nullable=False)
+    cliente_id = db.Column(db.BigInteger, nullable=True, index=True)
+    nombre_cliente = db.Column(db.String(120), nullable=True)
     diseno_id = db.Column(db.BigInteger, db.ForeignKey("core.disenos.id"), nullable=False)
     cantidad = db.Column(db.Integer, nullable=False)
     tipo_pago = db.Column(db.String(20), nullable=False)
