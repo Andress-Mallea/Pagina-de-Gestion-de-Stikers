@@ -2,13 +2,23 @@ import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { useServerTableParams } from '../../../shared/hooks/useServerTableParams';
-import { Button, ConfirmDialog, DataTable, StatusBadge, useToast } from '../../../shared/ui';
+import {
+  Button,
+  ConfirmDialog,
+  DataTable,
+  ImageThumbnail,
+  Modal,
+  StatusBadge,
+  useToast,
+} from '../../../shared/ui';
 import { formatNumber } from '../../../shared/utils/formatters';
+import { extractImageUrl } from '../../../shared/utils/media';
 import { useAuth } from '../../auth/context/AuthContext';
 import { deleteDiseno, fetchCategorias, fetchDisenos } from '../api/productorApi';
 import { ConsentimientosModal } from '../components/ConsentimientosModal';
 import { DisenoFormModal } from '../components/DisenoFormModal';
 import styles from '../styles/Productor.module.css';
+
 function getAutorInfo(row) {
   const autorObj = row?.autor && typeof row.autor === 'object' ? row.autor : null;
   const rawId =
@@ -28,6 +38,7 @@ function getAutorInfo(row) {
 
   return { autorId, autorNombre };
 }
+
 export function MisDisenosPage({ scopePrefix = 'productor' }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -42,10 +53,11 @@ export function MisDisenosPage({ scopePrefix = 'productor' }) {
   const [searchInput, setSearchInput] = useState(table.filters.q);
   const debouncedSearch = useDebouncedValue(searchInput, 300);
 
-  const [formTarget, setFormTarget] = useState(null); // null | {} (create) | diseno (edit)
+  const [formTarget, setFormTarget] = useState(null);
   const [consentTarget, setConsentTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
 
   useEffect(() => {
     if (debouncedSearch !== table.filters.q) {
@@ -89,7 +101,6 @@ export function MisDisenosPage({ scopePrefix = 'productor' }) {
       setDeleteError(null);
     },
     onError: (err) => {
-      // Muestra el mensaje exacto 403 AUTORIA_SIN_CONSENTIMIENTO si no tiene permiso
       setDeleteError(err?.mensaje || err?.message || 'No se pudo dar de baja el diseño.');
     },
   });
@@ -98,6 +109,18 @@ export function MisDisenosPage({ scopePrefix = 'productor' }) {
 
   const columns = useMemo(
     () => [
+      {
+        key: 'imagen',
+        label: 'Imagen',
+        render: (row) => (
+          <ImageThumbnail
+            src={extractImageUrl(row)}
+            alt={row.titulo || row.nombre || `Diseño #${row.id}`}
+            size="md"
+            onPreview={(src, alt) => setImagePreview({ src, alt })}
+          />
+        ),
+      },
       {
         key: 'titulo',
         label: 'Diseño',
@@ -153,7 +176,8 @@ export function MisDisenosPage({ scopePrefix = 'productor' }) {
         label: 'Acciones',
         align: 'right',
         render: (row) => {
-          const isOwner = user?.id && Number(row.autor_id) === Number(user.id);
+          const { autorId } = getAutorInfo(row);
+          const isOwner = Boolean(user?.id && autorId !== null && autorId === Number(user.id));
           return (
             <div className={styles.actionsRow} style={{ justifyContent: 'flex-end' }}>
               <Button size="sm" variant="secondary" onClick={() => setFormTarget(row)}>
@@ -188,8 +212,8 @@ export function MisDisenosPage({ scopePrefix = 'productor' }) {
         <div>
           <h1 className={styles.title}>Mis Diseños y Autoría</h1>
           <p className={styles.subtitle}>
-            Gestiona tu catálogo y controla quién tiene consentimiento explícito para editar tus
-            piezas (RN-01).
+            Gestiona tu catálogo con imágenes y controla quién tiene consentimiento explícito para
+            editar tus piezas (RN-01).
           </p>
         </div>
 
@@ -307,6 +331,26 @@ export function MisDisenosPage({ scopePrefix = 'productor' }) {
           if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
         }}
       />
+
+      <Modal
+        open={Boolean(imagePreview)}
+        title={imagePreview?.alt || 'Vista previa'}
+        size="md"
+        onClose={() => setImagePreview(null)}
+        footer={
+          <Button variant="secondary" onClick={() => setImagePreview(null)}>
+            Cerrar
+          </Button>
+        }
+      >
+        {imagePreview && (
+          <img
+            src={imagePreview.src}
+            alt={imagePreview.alt}
+            className={styles.fullPreviewImg}
+          />
+        )}
+      </Modal>
     </div>
   );
 }

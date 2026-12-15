@@ -4,7 +4,7 @@ export function ReglasArtistaBanner() {
   return (
     <section className={styles.rulesCard} aria-labelledby="reglas-artista-heading">
       <h2 id="reglas-artista-heading" className={styles.rulesTitle}>
-        Reglas del artista, reservas y cambios en feria
+        Reglas del artista, encargos y cambios en feria
       </h2>
       <ul className={styles.rulesList}>
         <li>
@@ -12,13 +12,9 @@ export function ReglasArtistaBanner() {
           temáticos; calculado automáticamente en caja).
         </li>
         <li>
-          <strong>Reservas (RN-10):</strong> las reservas pagadas apartan tu pieza hasta la entrega;
-          las reservas sin pagar se sostienen por 90 minutos (nunca más allá del Día 1 de la feria)
-          y luego se liberan automáticamente.
-        </li>
-        <li>
-          <strong>Encargos personalizados (RN-12):</strong> no se aceptan solicitudes con contenido
-          NSFW, impúdico o violento.
+          <strong>Encargos (RN-12):</strong> puedes encargar una pieza del catálogo existente o
+          solicitar un diseño nuevo personalizado. No se aceptan solicitudes con contenido NSFW,
+          impúdico o violento.
         </li>
         <li>
           <strong>Cambios y devoluciones (RN-04):</strong> solo se procesan presentando tu
