@@ -4,7 +4,10 @@ from app.common.errors import BusinessRuleError
 from app.extensions import db
 from app.models import Feria
 from app.services.feria_state import FeriaStateMachine
+from datetime import date, datetime, timezone
 
+from app.extensions import db
+from app.models import Feria
 
 def _feria_payload(nombre: str = "Feria Arte UCB", ciudad: str = "Santa Cruz", inicio: str = "2026-12-20", fin: str = "2026-12-21"):
     return {
@@ -149,3 +152,55 @@ def test_ferias_listado_paginado_filtrado_y_validaciones(client, clean_ops_db, m
     )
     assert bad_dates.status_code == 400
     assert bad_dates.get_json()["error"]["campo"] == "fecha_fin"
+def test_ferias_disponibles_para_reserva_filtra_liquidadas_y_permite_cliente(
+    app, client, clean_ops_db, make_auth_headers
+):
+    h_cli = make_auth_headers(rol="CLIENTE", user_id=20)
+    h_gestor = make_auth_headers(rol="GESTOR_INVENTARIO", user_id=12)
+    h_prod = make_auth_headers(rol="PRODUCTOR", user_id=11)
+
+    with app.app_context():
+        f_activa = Feria(
+            nombre="Expo Stickers Santa Cruz",
+            ciudad="Santa Cruz",
+            fecha_inicio=date(2027, 3, 10),
+            fecha_fin=date(2027, 3, 11),
+            cierre_dia_1=datetime(2027, 3, 10, 22, 0, tzinfo=timezone.utc),
+            estado="EN_CURSO",
+        )
+        f_confirmada = Feria(
+            nombre="Feria Ilustradores La Paz",
+            ciudad="La Paz",
+            fecha_inicio=date(2027, 4, 5),
+            fecha_fin=date(2027, 4, 6),
+            cierre_dia_1=datetime(2027, 4, 5, 22, 0, tzinfo=timezone.utc),
+            estado="CONFIRMADA",
+        )
+        f_liquidada = Feria(
+            nombre="Feria Pasada Santa Cruz",
+            ciudad="Santa Cruz",
+            fecha_inicio=date(2026, 1, 10),
+            fecha_fin=date(2026, 1, 11),
+            cierre_dia_1=datetime(2026, 1, 10, 22, 0, tzinfo=timezone.utc),
+            estado="LIQUIDADA",
+        )
+        db.session.add_all([f_activa, f_confirmada, f_liquidada])
+        db.session.commit()
+        id_activa = f_activa.id
+
+    # Sin token -> 401; PRODUCTOR -> 403
+    assert client.get("/api/ferias/disponibles").status_code == 401
+    assert client.get("/api/ferias/disponibles", headers=h_prod).status_code == 403
+
+    # CLIENTE accede a /disponibles (solo 2, excluye LIQUIDADA), pero /api/ferias sigue en 403 (RN-14)
+    assert client.get("/api/ferias", headers=h_cli).status_code == 403
+    resp = client.get("/api/ferias/disponibles?page=1&page_size=20", headers=h_cli)
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["meta"]["total_items"] == 2
+    assert all(item["estado"] != "LIQUIDADA" for item in body["items"])
+
+    # Búsqueda por nombre/ciudad con q
+    busq = client.get("/api/ferias/disponibles?q=Santa%20Cruz", headers=h_gestor)
+    assert busq.status_code == 200
+    assert [i["id"] for i in busq.get_json()["items"]] == [id_activa]

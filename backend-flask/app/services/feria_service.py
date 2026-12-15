@@ -5,7 +5,10 @@ from app.dtos.feria_dto import (
     CreateFeriaDTO,
     FeriaFilterDTO,
     serialize_feria,
+    serialize_feria_disponible
+    
 )
+from app.rules_config import FERIA_ESTADOS_PERMITE_RESERVA
 from app.models import Feria
 from app.repositories.feria_repository import FeriaRepository
 from app.services.feria_state import RN03_MENSAJE, FeriaStateMachine
@@ -62,3 +65,15 @@ class FeriaService:
         feria.estado = dto.estado
         self.repo.commit()
         return serialize_feria(feria)
+    def listar_disponibles_para_reserva(
+        self,
+        *,
+        q: str,
+        pagination: PaginationParams,
+    ) -> dict:
+        items, total = self.repo.list_disponibles_para_reserva(
+            q=q,
+            estados_permitidos=FERIA_ESTADOS_PERMITE_RESERVA,
+            pagination=pagination,
+        )
+        return build_paginated_response(items, total, pagination, serialize_feria_disponible)

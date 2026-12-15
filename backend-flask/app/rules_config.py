@@ -16,7 +16,9 @@ FERIA_ESTADOS_PERMITE_VENTAS = frozenset({"EN_CURSO", "VENTAS_CERRADAS"})
 # RN-04: Ventana de anulación y cambio de ventas
 FERIA_ESTADOS_PERMITE_ANULACION = frozenset({"EN_CURSO"})
 MOTIVOS_ANULACION_VALIDOS = frozenset({"ARREPENTIMIENTO", "DANIO"})
-
+FERIA_ESTADOS_PERMITE_RESERVA = frozenset(
+    {"POSTULADA", "CONFIRMADA", "EN_CURSO", "VENTAS_CERRADAS"}
+)
 # RN-05: Promo automática 5 stickers x Bs 15 sin paquetes
 PROMO_BLOQUE_CANTIDAD = 5
 PROMO_BLOQUE_PRECIO_BS = Decimal("15.00")

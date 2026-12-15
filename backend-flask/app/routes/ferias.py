@@ -64,3 +64,15 @@ def change_feria_estado(feria_id: int):
     dto = ChangeFeriaEstadoDTO.from_dict(_parse_json_body())
     updated = get_feria_service().change_estado(feria_id, dto)
     return jsonify(updated), 200
+@ferias_bp.get("/disponibles")
+@requires_auth("CLIENTE", "GESTOR_INVENTARIO", "CAJERA", "ADMIN")
+def listar_ferias_disponibles():
+    q = (request.args.get("q") or "").strip()
+    pagination = parse_pagination(
+        request.args,
+        allowed_sorts=("fecha_inicio", "id"),
+        default_sort="fecha_inicio",
+        default_order="asc",
+    )
+    resultado = get_feria_service().listar_disponibles_para_reserva(q=q, pagination=pagination)
+    return jsonify(resultado), 200
