@@ -7,8 +7,9 @@ const FLASK_TARGET = process.env.VITE_DEV_FLASK_TARGET || 'http://localhost:5000
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: '0.0.0.0',
-    port: 5173,
+    host: '127.0.0.1',
+    port: 3000,
+    strictPort: false,
     proxy: {
       // Regla específica primero: /api/ferias/:id/conteos pertenece a Django (core), no a Flask (ops)
       '^/api/ferias/[^/]+/conteos': {

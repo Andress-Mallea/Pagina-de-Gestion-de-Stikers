@@ -142,3 +142,14 @@ def serialize_feria(feria) -> dict:
         "estado": feria.estado,
         "creado_en": feria.creado_en.isoformat(),
     }
+def serialize_feria_disponible(feria) -> dict:
+    """Proyección reducida para selección de feria en reservas (sin datos internos, RN-14)."""
+    return {
+        "id": feria.id,
+        "nombre": feria.nombre,
+        "ciudad": feria.ciudad,
+        "fecha_inicio": feria.fecha_inicio.isoformat(),
+        "fecha_fin": feria.fecha_fin.isoformat(),
+        "cierre_dia_1": feria.cierre_dia_1.isoformat(),
+        "estado": feria.estado,
+    }

@@ -65,3 +65,27 @@ class FeriaRepository:
 
     def commit(self) -> None:
         db.session.commit()
+    def list_disponibles_para_reserva(
+        self,
+        *,
+        q: str,
+        estados_permitidos: frozenset[str],
+        pagination: PaginationParams,
+    ) -> tuple[list[Feria], int]:
+        conditions = [Feria.estado.in_(tuple(estados_permitidos))]
+        if q:
+            pattern = f"%{q}%"
+            conditions.append(or_(Feria.nombre.ilike(pattern), Feria.ciudad.ilike(pattern)))
+
+        count_stmt = select(func.count(Feria.id)).where(*conditions)
+        total = db.session.execute(count_stmt).scalar_one()
+
+        stmt = (
+            select(Feria)
+            .where(*conditions)
+            .order_by(Feria.fecha_inicio.asc(), Feria.id.asc())
+            .offset(pagination.offset)
+            .limit(pagination.page_size)
+        )
+        items = list(db.session.scalars(stmt).all())
+        return items, total

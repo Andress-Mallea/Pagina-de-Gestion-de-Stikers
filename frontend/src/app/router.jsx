@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Navigate, createBrowserRouter } from 'react-router';
 import { ProtectedRoute } from '../features/auth/components/ProtectedRoute';
 import { RoleGuard } from '../features/auth/components/RoleGuard';
@@ -9,6 +10,31 @@ import { LoadingState } from '../shared/ui/LoadingState';
 import { RolePlaceholderPage } from '../shared/ui/RolePlaceholderPage';
 import { Layout } from './Layout';
 import { ROLES, getDefaultRouteForRole } from './roleConfig';
+
+const PublicCatalogPage = lazy(() =>
+  import('../features/cliente/pages/PublicCatalogPage').then((m) => ({
+    default: m.PublicCatalogPage,
+  })),
+);
+const CatalogoPage = lazy(() =>
+  import('../features/cliente/pages/CatalogoPage').then((m) => ({
+    default: m.CatalogoPage,
+  })),
+);
+const MisReservasEncargosPage = lazy(() =>
+  import('../features/cliente/pages/MisReservasEncargosPage').then((m) => ({
+    default: m.MisReservasEncargosPage,
+  })),
+);
+const MisComprobantesPage = lazy(() =>
+  import('../features/cliente/pages/MisComprobantesPage').then((m) => ({
+    default: m.MisComprobantesPage,
+  })),
+);
+
+function withSuspense(element) {
+  return <Suspense fallback={<LoadingState label="Cargando vista..." />}>{element}</Suspense>;
+}
 
 function RoleHomeRedirect() {
   const { isLoading, isAuthenticated, user } = useAuth();
@@ -28,17 +54,7 @@ export const router = createBrowserRouter([
   { path: '/auth/callback', element: <OAuthCallbackPage /> },
   {
     path: '/catalogo',
-    element: (
-      <main id="main-content" style={{ maxWidth: 1120, margin: '24px auto', padding: '0 16px' }}>
-        <RolePlaceholderPage
-          title="Catálogo público y reglas del artista"
-          role="PÚBLICO"
-          hu="HU-08"
-          nextPr="PR 3"
-          description="Listado paginado de diseños sin stock interno (RN-14). Se implementará completo en el PR 3."
-        />
-      </main>
-    ),
+    element: withSuspense(<PublicCatalogPage />),
   },
   {
     element: <ProtectedRoute />,
@@ -193,7 +209,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 4. CLIENTE
+          // 4. CLIENTE (PR 3 completo)
           {
             path: '/cliente',
             element: <RoleGuard allowedRoles={[ROLES.CLIENTE]} />,
@@ -201,39 +217,15 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="catalogo" replace /> },
               {
                 path: 'catalogo',
-                element: (
-                  <RolePlaceholderPage
-                    title="Catálogo y Reglas del Artista"
-                    role="CLIENTE"
-                    hu="HU-08"
-                    nextPr="PR 3"
-                    description="Exploración paginada del catálogo y creación de reservas/encargos (RN-10, RN-12)."
-                  />
-                ),
+                element: withSuspense(<CatalogoPage />),
               },
               {
                 path: 'reservas-encargos',
-                element: (
-                  <RolePlaceholderPage
-                    title="Mis Reservas y Encargos"
-                    role="CLIENTE"
-                    hu="HU-08"
-                    nextPr="PR 3"
-                    description="Consulta y cancelación exclusiva de recursos propios (RN-14)."
-                  />
-                ),
+                element: withSuspense(<MisReservasEncargosPage />),
               },
               {
                 path: 'comprobantes',
-                element: (
-                  <RolePlaceholderPage
-                    title="Mis Comprobantes"
-                    role="CLIENTE"
-                    hu="HU-09"
-                    nextPr="PR 3"
-                    description="Comprobantes de compra propios y estado de elegibilidad para cambios (RN-04, RN-14)."
-                  />
-                ),
+                element: withSuspense(<MisComprobantesPage />),
               },
             ],
           },
