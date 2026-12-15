@@ -1,19 +1,32 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, FormAlert, FormField, FormGrid, Modal, useToast } from '../../../shared/ui';
+import { Button, FormAlert, FormField, FormGrid, ImageThumbnail, Modal, useToast } from '../../../shared/ui';
 import { applyApiFormError } from '../../../shared/utils/formErrors';
 import { formatCurrency } from '../../../shared/utils/formatters';
+import {
+  ACCEPTED_IMAGE_TYPES,
+  extractImageUrl,
+  validateImageFile,
+} from '../../../shared/utils/media';
 import { createDiseno, updateDiseno } from '../api/productorApi';
 import styles from '../styles/Productor.module.css';
 
-const KNOWN_FIELDS = ['titulo', 'categoria_id', 'tipo', 'stock_minimo', 'stock_actual', 'descripcion'];
+const KNOWN_FIELDS = [
+  'titulo',
+  'categoria_id',
+  'tipo',
+  'stock_minimo',
+  'stock_actual',
+  'descripcion',
+  'imagen',
+];
 
 const DEFAULT_MIN_STOCK_BY_TIPO = {
   REGULAR: '6',
   FAVORITO: '9',
 };
 
-function validateDiseno(values, isEdit) {
+function validateDiseno(values, imagenFile, isEdit) {
   const errors = {};
   if (values.titulo.trim().length < 2) {
     errors.titulo = 'Ingresa un título de al menos 2 caracteres.';
@@ -34,6 +47,12 @@ function validateDiseno(values, isEdit) {
       errors.stock_actual = 'El stock inicial debe ser un entero mayor o igual a 0.';
     }
   }
+  if (!isEdit && !imagenFile) {
+    errors.imagen = 'Debes subir la imagen del diseño para registrarlo.';
+  } else if (imagenFile) {
+    const fileErr = validateImageFile(imagenFile);
+    if (fileErr) errors.imagen = fileErr;
+  }
   return errors;
 }
 
@@ -41,6 +60,7 @@ export function DisenoFormModal({ open, onClose, diseno = null, categorias = [] 
   const isEdit = Boolean(diseno?.id);
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const fileInputRef = useRef(null);
 
   const [values, setValues] = useState({
     titulo: '',
@@ -50,6 +70,8 @@ export function DisenoFormModal({ open, onClose, diseno = null, categorias = [] 
     stock_actual: '0',
     descripcion: '',
   });
+  const [imagenFile, setImagenFile] = useState(null);
+  const [localPreviewUrl, setLocalPreviewUrl] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState(null);
 
@@ -76,27 +98,40 @@ export function DisenoFormModal({ open, onClose, diseno = null, categorias = [] 
         descripcion: '',
       });
     }
+    setImagenFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setFieldErrors({});
     setServerError(null);
   }, [open, diseno, categorias]);
+
+  // Limpieza obligatoria del ObjectURL para evitar fugas de memoria durante jornadas largas
+  useEffect(() => {
+    if (!imagenFile) {
+      setLocalPreviewUrl(null);
+      return undefined;
+    }
+    const url = URL.createObjectURL(imagenFile);
+    setLocalPreviewUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [imagenFile]);
 
   const mutation = useMutation({
     mutationFn: (payload) => (isEdit ? updateDiseno(diseno.id, payload) : createDiseno(payload)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['productor', 'disenos'] });
-      queryClient.invalidateQueries({ queryKey: ['inventario', 'disenos'] });
       queryClient.invalidateQueries({ queryKey: ['productor', 'alertas'] });
       queryClient.invalidateQueries({ queryKey: ['catalogo'] });
       notify(isEdit ? 'Diseño actualizado correctamente.' : 'Diseño creado correctamente.', 'success');
       onClose();
     },
     onError: (err) => {
-      // Conserva intactos los valores escritos incluso ante 403 AUTORIA_SIN_CONSENTIMIENTO o 422
       applyApiFormError(err, {
         setFieldErrors,
         setServerError,
         knownFields: KNOWN_FIELDS,
-        fieldMap: { clasificacion: 'tipo' },
+        fieldMap: { clasificacion: 'tipo', imagen_url: 'imagen' },
       });
     },
   });
@@ -105,7 +140,6 @@ export function DisenoFormModal({ open, onClose, diseno = null, categorias = [] 
     const { name, value } = event.target;
     setValues((prev) => {
       const next = { ...prev, [name]: value };
-      // Sugiere stock mínimo RN-07 solo si el usuario no editó uno personalizado en alta
       if (name === 'tipo' && !isEdit && (prev.stock_minimo === '6' || prev.stock_minimo === '9')) {
         next.stock_minimo = DEFAULT_MIN_STOCK_BY_TIPO[value] || '6';
       }
@@ -117,15 +151,35 @@ export function DisenoFormModal({ open, onClose, diseno = null, categorias = [] 
     if (serverError) setServerError(null);
   }
 
+  function handleFileChange(event) {
+    const file = event.target.files?.[0] || null;
+    if (!file) {
+      setImagenFile(null);
+      return;
+    }
+    const err = validateImageFile(file);
+    if (err) {
+      setImagenFile(null);
+      setFieldErrors((prev) => ({ ...prev, imagen: err }));
+      return;
+    }
+    setImagenFile(file);
+    setFieldErrors((prev) => ({ ...prev, imagen: undefined }));
+    if (serverError) setServerError(null);
+  }
+
   function handleSubmit(event) {
     event.preventDefault();
-    const errors = validateDiseno(values, isEdit);
+    const errors = validateDiseno(values, imagenFile, isEdit);
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
     }
-    mutation.mutate(values);
+    mutation.mutate({ ...values, imagen: imagenFile });
   }
+
+  const currentRemoteImage = isEdit ? extractImageUrl(diseno) : null;
+  const previewSrc = localPreviewUrl || currentRemoteImage;
 
   return (
     <Modal
@@ -158,6 +212,38 @@ export function DisenoFormModal({ open, onClose, diseno = null, categorias = [] 
               onChange={handleChange}
               placeholder="Ej. Capibara tomando mate"
             />
+          )}
+        </FormField>
+
+        <FormField
+          id="dis-imagen"
+          label={isEdit ? 'Imagen del diseño (opcional al editar)' : 'Imagen del diseño'}
+          required={!isEdit}
+          hint="Formatos JPG, PNG o WebP (máx. 5 MB). Se mostrará en el catálogo de clientes y en Mis Diseños."
+          error={fieldErrors.imagen}
+        >
+          {(props) => (
+            <div className={styles.imageUploadRow}>
+              <ImageThumbnail
+                src={previewSrc}
+                alt={values.titulo || 'Vista previa del diseño'}
+                size="lg"
+              />
+              <div style={{ flex: 1 }}>
+                <input
+                  {...props}
+                  ref={fileInputRef}
+                  type="file"
+                  accept={ACCEPTED_IMAGE_TYPES.join(',')}
+                  onChange={handleFileChange}
+                />
+                {imagenFile && (
+                  <p style={{ margin: '6px 0 0', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                    Archivo seleccionado: <strong>{imagenFile.name}</strong>
+                  </p>
+                )}
+              </div>
+            </div>
           )}
         </FormField>
 

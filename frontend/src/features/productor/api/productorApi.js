@@ -39,7 +39,7 @@ export async function fetchFeriasLookup({ q = '', page = 1, page_size = 20 } = {
   return normalizePage(data, page_size);
 }
 
-// --- Diseños y Autoría (RN-01 · HU-03 · Django) ---
+// --- Diseños, Imágenes y Autoría (RN-01 · HU-03 · Django) ---
 
 export async function fetchDisenos(params, { signal } = {}) {
   const data = await djangoApi.get('/api/disenos/', { params, signal });
@@ -47,19 +47,37 @@ export async function fetchDisenos(params, { signal } = {}) {
 }
 
 export async function createDiseno(payload) {
-  return djangoApi.post('/api/disenos/', {
-    titulo: payload.titulo.trim(),
-    categoria_id: Number(payload.categoria_id),
-    tipo: payload.tipo,
-    stock_minimo: Number(payload.stock_minimo),
-    ...(payload.stock_actual !== '' && payload.stock_actual !== undefined
-      ? { stock_actual: Number(payload.stock_actual) }
-      : {}),
-    ...(payload.descripcion?.trim() ? { descripcion: payload.descripcion.trim() } : {}),
-  });
+  const formData = new FormData();
+  formData.append('titulo', payload.titulo.trim());
+  formData.append('categoria_id', String(Number(payload.categoria_id)));
+  formData.append('tipo', payload.tipo);
+  formData.append('stock_minimo', String(Number(payload.stock_minimo)));
+  if (payload.stock_actual !== '' && payload.stock_actual !== undefined) {
+    formData.append('stock_actual', String(Number(payload.stock_actual)));
+  }
+  if (payload.descripcion?.trim()) {
+    formData.append('descripcion', payload.descripcion.trim());
+  }
+  if (payload.imagen instanceof File) {
+    formData.append('imagen', payload.imagen);
+  }
+  return djangoApi.post('/api/disenos/', formData);
 }
 
 export async function updateDiseno(id, payload) {
+  if (payload.imagen instanceof File) {
+    const formData = new FormData();
+    formData.append('titulo', payload.titulo.trim());
+    formData.append('categoria_id', String(Number(payload.categoria_id)));
+    formData.append('tipo', payload.tipo);
+    formData.append('stock_minimo', String(Number(payload.stock_minimo)));
+    if (payload.descripcion !== undefined) {
+      formData.append('descripcion', payload.descripcion.trim());
+    }
+    formData.append('imagen', payload.imagen);
+    return djangoApi.patch(`/api/disenos/${id}/`, formData);
+  }
+
   return djangoApi.patch(`/api/disenos/${id}/`, {
     titulo: payload.titulo.trim(),
     categoria_id: Number(payload.categoria_id),
@@ -91,7 +109,7 @@ export async function revokeConsentimiento(disenoId, consentimientoId) {
   return djangoApi.del(`/api/disenos/${disenoId}/consentimientos/${consentimientoId}/`);
 }
 
-// --- Producción: Alertas, Lotes e Impresión, Pedidos a Proveedor (RN-02, RN-07 · HU-04 · Django) ---
+// --- Producción: Alertas, Lotes de Impresión y Pedidos a Proveedor (RN-02, RN-07 · HU-04 · Django) ---
 
 export async function fetchAlertasStock(params, { signal } = {}) {
   const data = await djangoApi.get('/api/inventario/alertas/', { params, signal });
@@ -134,7 +152,7 @@ export async function createPedidoProveedor({
   });
 }
 
-// --- Encargos personalizados (RN-12 · HU-08 · Django) ---
+// --- Encargos personalizados y de catálogo (RN-12 · HU-08 · Django) ---
 
 export async function fetchEncargos(params, { signal } = {}) {
   const data = await djangoApi.get('/api/encargos/', { params, signal });

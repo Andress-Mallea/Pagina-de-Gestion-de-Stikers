@@ -79,6 +79,32 @@ export function EncargosProductorPage() {
         render: (r) => formatDateTime(r.creado_en),
       },
       {
+        key: 'tipo_encargo',
+        label: 'Tipo',
+        render: (r) => {
+          const isExistente =
+            String(r.tipo_encargo || '').toUpperCase() === 'EXISTENTE' || Boolean(r.diseno_id);
+          return (
+            <StatusBadge
+              tone={isExistente ? 'info' : 'neutral'}
+              label={isExistente ? `Catálogo (×${r.cantidad ?? 1})` : `Nuevo (×${r.cantidad ?? 1})`}
+            />
+          );
+        },
+      },
+      {
+        key: 'descripcion',
+        label: 'Solicitud',
+        render: (r) => (
+          <div>
+            {(r.titulo || r.diseno_titulo) && <strong>{r.titulo || r.diseno_titulo}</strong>}
+            <div style={{ color: 'var(--color-text-muted)', fontSize: '0.88rem' }}>
+              {r.descripcion}
+            </div>
+          </div>
+        ),
+      },
+      {
         key: 'acciones',
         label: 'Acciones',
         align: 'right',
