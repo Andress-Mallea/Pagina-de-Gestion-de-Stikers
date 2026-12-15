@@ -26,7 +26,7 @@ export const ROLE_NAVIGATION = {
     label: 'Cajera',
     defaultRoute: '/cajera/pos',
     items: [
-      { to: '/cajera/pos', label: 'POS Feria' },
+      { to: '/cajera/pos', label: 'Caja Rápida' },
       { to: '/cajera/ferias', label: 'Ferias y Anulaciones' },
       { to: '/cajera/finanzas', label: 'Gastos y Liquidación' },
     ],

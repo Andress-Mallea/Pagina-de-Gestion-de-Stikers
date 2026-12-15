@@ -67,6 +67,23 @@ const ReservasStandPage = lazy(() =>
   })),
 );
 
+// Cajera (PR 6)
+const PosFeriaPage = lazy(() =>
+  import('../features/cajera/pages/PosFeriaPage').then((m) => ({
+    default: m.PosFeriaPage,
+  })),
+);
+const FeriasAnulacionesPage = lazy(() =>
+  import('../features/cajera/pages/FeriasAnulacionesPage').then((m) => ({
+    default: m.FeriasAnulacionesPage,
+  })),
+);
+const FinanzasFeriaPage = lazy(() =>
+  import('../features/cajera/pages/FinanzasFeriaPage').then((m) => ({
+    default: m.FinanzasFeriaPage,
+  })),
+);
+
 function withSuspense(element) {
   return <Suspense fallback={<LoadingState label="Cargando vista..." />}>{element}</Suspense>;
 }
@@ -118,7 +135,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 2. CAJERA (Camille · PR 6)
+          // 2. CAJERA (Camille · PR 6 completo)
           {
             path: '/cajera',
             element: <RoleGuard allowedRoles={[ROLES.CAJERA]} />,
@@ -126,44 +143,20 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="pos" replace /> },
               {
                 path: 'pos',
-                element: (
-                  <RolePlaceholderPage
-                    title="POS Rápido de Feria"
-                    role="CAJERA"
-                    hu="HU-01"
-                    nextPr="PR 6"
-                    description="Cobro rápido por 7 categorías, promo automática 5 × Bs 15 (RN-05), sticker regalo (RN-06) y vuelto."
-                  />
-                ),
+                element: withSuspense(<PosFeriaPage />),
               },
               {
                 path: 'ferias',
-                element: (
-                  <RolePlaceholderPage
-                    title="Gestión de Ferias y Anulaciones"
-                    role="CAJERA"
-                    hu="HU-02 · HU-07"
-                    nextPr="PR 6"
-                    description="Máquina de estados de feria (RN-03) y anulaciones/cambios solo en EN_CURSO (RN-04)."
-                  />
-                ),
+                element: withSuspense(<FeriasAnulacionesPage />),
               },
               {
                 path: 'finanzas',
-                element: (
-                  <RolePlaceholderPage
-                    title="Gastos, Liquidación y Cierre de Caja"
-                    role="CAJERA"
-                    hu="HU-07 · HU-12"
-                    nextPr="PR 6"
-                    description="Registro de 8 rubros de gasto, liquidación por tramos (RN-08), indicador +20% (RN-09) y declaración de caja."
-                  />
-                ),
+                element: withSuspense(<FinanzasFeriaPage />),
               },
             ],
           },
 
-          // 3. GESTOR_INVENTARIO (Andrés · PR 5 completo)
+          // 3. GESTOR_INVENTARIO (Andrés · PR 5)
           {
             path: '/inventario',
             element: <RoleGuard allowedRoles={[ROLES.GESTOR_INVENTARIO]} />,
