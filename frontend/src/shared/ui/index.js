@@ -5,6 +5,7 @@ export { DataTable } from './DataTable';
 export { EmptyState } from './EmptyState';
 export { ErrorState } from './ErrorState';
 export { FormAlert, FormField, FormGrid, formFieldStyles } from './FormField';
+export { ImageThumbnail } from './ImageThumbnail';
 export { LoadingState } from './LoadingState';
 export { Modal } from './Modal';
 export { RolePlaceholderPage } from './RolePlaceholderPage';
