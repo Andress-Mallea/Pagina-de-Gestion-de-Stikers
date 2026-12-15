@@ -90,6 +90,25 @@ def app(test_rsa_keys):
                 "('COMIDA_FERIA', 'Comida consumida durante la feria')"
             )
         )
+        db.session.execute(
+            text(
+                "INSERT INTO core.categorias_producto (id, codigo, nombre, precio_unitario, aplica_promo_5x15) VALUES "
+                "(1, 'STICKER_REGULAR', 'Sticker Regular', 5.00, TRUE), "
+                "(2, 'STICKER_CHIQUITO', 'Sticker Chiquito', 2.00, TRUE), "
+                "(3, 'PAQUETE_6', 'Paquete 6x15', 15.00, FALSE), "
+                "(4, 'PAQUETE_10', 'Paquete 10x20', 20.00, FALSE), "
+                "(5, 'PIN', 'Pin', 15.00, FALSE), "
+                "(6, 'LLAVERO', 'Llavero', 20.00, FALSE), "
+                "(7, 'ARTE_GRANDE', 'Arte Grande', 30.00, FALSE)"
+            )
+        )
+        db.session.execute(
+            text(
+                "INSERT INTO core.disenos (id, titulo, categoria_id, stock_actual, stock_reservado) VALUES "
+                "(100, 'Sticker Regalo Gato', 1, 5, 0), "
+                "(101, 'Sticker Regalo Dragón', 1, 1, 0)"
+            )
+        )
         db.session.commit()
 
     yield flask_app
