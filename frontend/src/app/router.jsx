@@ -7,7 +7,6 @@ import { LoginPage } from '../features/auth/pages/LoginPage';
 import { OAuthCallbackPage } from '../features/auth/pages/OAuthCallbackPage';
 import { RegisterPage } from '../features/auth/pages/RegisterPage';
 import { LoadingState } from '../shared/ui/LoadingState';
-import { RolePlaceholderPage } from '../shared/ui/RolePlaceholderPage';
 import { Layout } from './Layout';
 import { ROLES, getDefaultRouteForRole } from './roleConfig';
 
@@ -84,6 +83,23 @@ const FinanzasFeriaPage = lazy(() =>
   })),
 );
 
+// Panel propio de Administración (PR 7)
+const AdminInventarioRankingPage = lazy(() =>
+  import('../features/admin/pages/AdminInventarioRankingPage').then((m) => ({
+    default: m.AdminInventarioRankingPage,
+  })),
+);
+const AdminRentabilidadFeriasPage = lazy(() =>
+  import('../features/admin/pages/AdminRentabilidadFeriasPage').then((m) => ({
+    default: m.AdminRentabilidadFeriasPage,
+  })),
+);
+const AdminAuditoriaUsuariosPage = lazy(() =>
+  import('../features/admin/pages/AdminAuditoriaUsuariosPage').then((m) => ({
+    default: m.AdminAuditoriaUsuariosPage,
+  })),
+);
+
 function withSuspense(element) {
   return <Suspense fallback={<LoadingState label="Cargando vista..." />}>{element}</Suspense>;
 }
@@ -114,7 +130,7 @@ export const router = createBrowserRouter([
       {
         element: <Layout />,
         children: [
-          // 1. PRODUCTOR (Leonardo · PR 4)
+          // 1. PRODUCTOR
           {
             path: '/productor',
             element: <RoleGuard allowedRoles={[ROLES.PRODUCTOR]} />,
@@ -135,7 +151,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 2. CAJERA (Camille · PR 6 completo)
+          // 2. CAJERA
           {
             path: '/cajera',
             element: <RoleGuard allowedRoles={[ROLES.CAJERA]} />,
@@ -156,7 +172,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 3. GESTOR_INVENTARIO (Andrés · PR 5)
+          // 3. GESTOR_INVENTARIO
           {
             path: '/inventario',
             element: <RoleGuard allowedRoles={[ROLES.GESTOR_INVENTARIO]} />,
@@ -177,7 +193,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 4. CLIENTE (PR 3)
+          // 4. CLIENTE
           {
             path: '/cliente',
             element: <RoleGuard allowedRoles={[ROLES.CLIENTE]} />,
@@ -198,7 +214,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 5. ADMIN (Panel propio de 3 vistas · PR 7)
+          // 5. ADMIN (Panel propio de 3 vistas, sin admin por defecto de Django)
           {
             path: '/admin',
             element: <RoleGuard allowedRoles={[ROLES.ADMIN]} />,
@@ -206,39 +222,15 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="inventario-ranking" replace /> },
               {
                 path: 'inventario-ranking',
-                element: (
-                  <RolePlaceholderPage
-                    title="Admin 1 · Inventario y Ranking de Productos"
-                    role="ADMIN"
-                    hu="HU-10"
-                    nextPr="PR 7"
-                    description="Comparativa pre/post feria y ranking paginado sobre 100 000+ registros."
-                  />
-                ),
+                element: withSuspense(<AdminInventarioRankingPage />),
               },
               {
                 path: 'rentabilidad',
-                element: (
-                  <RolePlaceholderPage
-                    title="Admin 2 · Rentabilidad de Ferias (+20%)"
-                    role="ADMIN"
-                    hu="HU-11"
-                    nextPr="PR 7"
-                    description="Gastos por 8 rubros vs. ganancias, reparto RN-08 e indicador recomendada_volver (RN-09)."
-                  />
-                ),
+                element: withSuspense(<AdminRentabilidadFeriasPage />),
               },
               {
                 path: 'auditoria-usuarios',
-                element: (
-                  <RolePlaceholderPage
-                    title="Admin 3 · Auditoría de Caja y Gestión de Usuarios"
-                    role="ADMIN"
-                    hu="HU-12"
-                    nextPr="PR 7"
-                    description="Cuadre de caja, bitácora de anulaciones y asignación de roles sincronizada entre Django y Flask."
-                  />
-                ),
+                element: withSuspense(<AdminAuditoriaUsuariosPage />),
               },
             ],
           },
