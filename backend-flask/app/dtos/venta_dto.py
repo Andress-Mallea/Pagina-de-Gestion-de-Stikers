@@ -186,3 +186,40 @@ def serialize_venta(venta, categorias_map: Optional[dict[int, CategoriaRefDTO]] 
         "items": serialized_items,
         "creado_en": venta.creado_en.isoformat(),
     }
+def serialize_comprobante_cliente(
+    venta,
+    feria,
+    categorias_map: Optional[dict[int, CategoriaRefDTO]],
+    puede_devolver: bool,
+) -> dict:
+    """Vista de comprobante para CLIENTE (HU-09 / RN-14): sin datos internos ni de terceros."""
+    serialized_items = []
+    for item in venta.items:
+        cat = categorias_map.get(item.categoria_id) if categorias_map else None
+        serialized_items.append(
+            {
+                "categoria_codigo": cat.codigo if cat else None,
+                "categoria_nombre": cat.nombre if cat else None,
+                "cantidad": item.cantidad,
+                "precio_unitario": str(item.precio_unitario),
+                "subtotal_linea": str(item.subtotal_linea),
+            }
+        )
+
+    return {
+        "id": venta.id,
+        "codigo_comprobante": venta.codigo_comprobante,
+        "feria": {
+            "id": feria.id,
+            "nombre": feria.nombre,
+            "ciudad": feria.ciudad,
+            "estado": feria.estado,
+        },
+        "puede_devolver": puede_devolver,
+        "subtotal": str(venta.subtotal),
+        "descuento_promo": str(venta.descuento_promo),
+        "total": str(venta.total),
+        "estado": venta.estado,
+        "items": serialized_items,
+        "creado_en": venta.creado_en.isoformat(),
+    }

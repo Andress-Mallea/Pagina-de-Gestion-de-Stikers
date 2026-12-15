@@ -91,3 +91,24 @@ class VentaRepository:
 
     def rollback(self) -> None:
         db.session.rollback()
+    def list_comprobantes_by_cliente(
+        self,
+        cliente_id: int,
+        pagination: PaginationParams,
+    ) -> tuple[list[tuple[Venta, Feria]], int]:
+        count_stmt = select(func.count(Venta.id)).where(Venta.cliente_id == cliente_id)
+        total = db.session.execute(count_stmt).scalar_one()
+
+        sort_col = VENTA_SORT_COLUMNS[pagination.sort]
+        order_expr = sort_col.desc() if pagination.order == "desc" else sort_col.asc()
+
+        stmt = (
+            select(Venta, Feria)
+            .join(Feria, Venta.feria_id == Feria.id)
+            .where(Venta.cliente_id == cliente_id)
+            .order_by(order_expr, Venta.id.desc())
+            .offset(pagination.offset)
+            .limit(pagination.page_size)
+        )
+        rows = list(db.session.execute(stmt).all())
+        return [(r[0], r[1]) for r in rows], total
