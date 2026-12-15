@@ -101,3 +101,6 @@ class ReservaRepository:
 
     def rollback(self) -> None:
         db.session.rollback()
+    def get_usuario_nombre(self, user_id: int) -> Optional[str]:
+        stmt = select(core_usuarios.c.nombre).where(core_usuarios.c.id == user_id)
+        return db.session.execute(stmt).scalar_one_or_none()

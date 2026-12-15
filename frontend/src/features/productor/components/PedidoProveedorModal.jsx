@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
-import { Button, FormAlert, FormField, FormGrid, Modal, useToast } from '../../../shared/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AsyncCombobox, Button, FormAlert, FormField, FormGrid, Modal, useToast } from '../../../shared/ui';
 import { applyApiFormError } from '../../../shared/utils/formErrors';
 import { formatDate } from '../../../shared/utils/formatters';
 import { createPedidoProveedor, fetchFeriasLookup } from '../api/productorApi';
@@ -23,13 +22,17 @@ function diffDays(startIso, endIso) {
   return Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
 }
 
+function formatFeriaLabel(f) {
+  if (!f) return '';
+  const fecha = f.fecha_inicio ? ` (${formatDate(f.fecha_inicio)})` : '';
+  return `${f.nombre}${fecha}`;
+}
+
 export function PedidoProveedorModal({ open, onClose, categorias = [] }) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
 
-  const [feriaSearch, setFeriaSearch] = useState('');
-  const debouncedFeriaSearch = useDebouncedValue(feriaSearch, 300);
-
+  const [selectedFeria, setSelectedFeria] = useState(null);
   const [values, setValues] = useState({
     feria_id: '',
     categoria_id: '',
@@ -43,7 +46,7 @@ export function PedidoProveedorModal({ open, onClose, categorias = [] }) {
 
   useEffect(() => {
     if (!open) return;
-    setFeriaSearch('');
+    setSelectedFeria(null);
     setValues({
       feria_id: '',
       categoria_id: categorias[0]?.id ? String(categorias[0].id) : '',
@@ -55,21 +58,6 @@ export function PedidoProveedorModal({ open, onClose, categorias = [] }) {
     setFieldErrors({});
     setServerError(null);
   }, [open, categorias]);
-
-  const feriasQuery = useQuery({
-    queryKey: ['productor', 'ferias-lookup', debouncedFeriaSearch],
-    queryFn: ({ signal }) =>
-      fetchFeriasLookup({ q: debouncedFeriaSearch, page: 1, page_size: 20 }, { signal }),
-    enabled: open,
-    placeholderData: keepPreviousData,
-  });
-
-  const ferias = feriasQuery.data?.items || [];
-
-  const selectedFeria = useMemo(
-    () => ferias.find((f) => String(f.id) === String(values.feria_id)) || null,
-    [ferias, values.feria_id],
-  );
 
   const diasRestantes = useMemo(
     () => diffDays(values.fecha_pedido, selectedFeria?.fecha_inicio),
@@ -84,7 +72,6 @@ export function PedidoProveedorModal({ open, onClose, categorias = [] }) {
       onClose();
     },
     onError: (err) => {
-      // Ante 422 PLAZO_PROVEEDOR_VENCIDO conserva todo el formulario intacto
       applyApiFormError(err, {
         setFieldErrors,
         setServerError,
@@ -105,7 +92,7 @@ export function PedidoProveedorModal({ open, onClose, categorias = [] }) {
   function handleSubmit(event) {
     event.preventDefault();
     const errors = {};
-    if (!values.feria_id) errors.feria_id = 'Selecciona la feria destino.';
+    if (!values.feria_id) errors.feria_id = 'Busca y selecciona la feria destino.';
     if (!values.categoria_id) errors.categoria_id = 'Selecciona una categoría.';
     const cant = Number(values.cantidad);
     if (!Number.isInteger(cant) || cant <= 0) {
@@ -145,42 +132,36 @@ export function PedidoProveedorModal({ open, onClose, categorias = [] }) {
           7 días para artes grandes. El backend rechaza con <code>422</code> pedidos fuera de plazo.
         </div>
 
-        <FormField
-          id="ped-feria-search"
-          label="Buscar feria por nombre o ciudad"
-          hint="Consulta paginada en servidor (máx. 20 resultados)."
-        >
-          {(props) => (
-            <input
-              {...props}
-              type="search"
-              value={feriaSearch}
-              onChange={(e) => setFeriaSearch(e.target.value)}
-              placeholder="Ej. Comic Fest, Santa Cruz..."
-            />
-          )}
-        </FormField>
-
         <FormField id="ped-feria-id" label="Feria destino" required error={fieldErrors.feria_id}>
           {(props) => (
-            <select
+            <AsyncCombobox
               {...props}
-              name="feria_id"
+              enabled={open}
+              queryKey={['productor', 'ferias-lookup']}
+              fetchOptions={async ({ q, signal }) => {
+                const res = await fetchFeriasLookup({ q, page: 1, page_size: 20 }, { signal });
+                return res.items;
+              }}
               value={values.feria_id}
-              onChange={handleChange}
-              disabled={feriasQuery.isLoading}
-            >
-              <option value="">
-                {feriasQuery.isLoading ? 'Cargando ferias...' : 'Selecciona una feria...'}
-              </option>
-              {ferias.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.nombre}
-                  {f.fecha_inicio ? ` — Inicia: ${formatDate(f.fecha_inicio)}` : ''}
-                  {f.estado ? ` [${f.estado.replaceAll('_', ' ')}]` : ''}
-                </option>
-              ))}
-            </select>
+              selectedLabel={formatFeriaLabel(selectedFeria)}
+              onSelect={(feria) => {
+                setSelectedFeria(feria);
+                setValues((prev) => ({ ...prev, feria_id: feria ? String(feria.id) : '' }));
+                setFieldErrors((prev) => ({ ...prev, feria_id: undefined }));
+                if (serverError) setServerError(null);
+              }}
+              getOptionLabel={formatFeriaLabel}
+              renderOption={(f) => (
+                <div>
+                  <strong>{f.nombre}</strong>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                    {f.fecha_inicio ? `Inicia: ${formatDate(f.fecha_inicio)}` : 'Sin fecha'}
+                    {f.estado ? ` · ${f.estado.replaceAll('_', ' ')}` : ''}
+                  </div>
+                </div>
+              )}
+              placeholder="Buscar feria por nombre o ciudad..."
+            />
           )}
         </FormField>
 

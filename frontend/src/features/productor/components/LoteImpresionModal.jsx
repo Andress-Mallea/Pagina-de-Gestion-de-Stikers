@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
-import { Button, FormAlert, FormField, FormGrid, Modal, useToast } from '../../../shared/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AsyncCombobox, Button, FormAlert, FormField, FormGrid, Modal, useToast } from '../../../shared/ui';
 import { applyApiFormError } from '../../../shared/utils/formErrors';
+import { formatNumber } from '../../../shared/utils/formatters';
 import { createLoteImpresion, fetchDisenos } from '../api/productorApi';
 import styles from '../styles/Productor.module.css';
 
@@ -13,9 +13,7 @@ export function LoteImpresionModal({ open, onClose, initialDiseno = null }) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
 
-  const [disenoSearch, setDisenoSearch] = useState('');
-  const debouncedSearch = useDebouncedValue(disenoSearch, 300);
-
+  const [pickedDiseno, setPickedDiseno] = useState(null);
   const [values, setValues] = useState({
     diseno_id: '',
     cantidad: '',
@@ -26,29 +24,17 @@ export function LoteImpresionModal({ open, onClose, initialDiseno = null }) {
 
   useEffect(() => {
     if (!open) return;
+    setPickedDiseno(null);
     setValues({
       diseno_id: initialDiseno?.id ? String(initialDiseno.id) : '',
       cantidad: '',
       notas: '',
     });
-    setDisenoSearch('');
     setFieldErrors({});
     setServerError(null);
   }, [open, initialDiseno]);
 
-  const disenosQuery = useQuery({
-    queryKey: ['productor', 'disenos-lookup', debouncedSearch],
-    queryFn: ({ signal }) =>
-      fetchDisenos({ q: debouncedSearch, page: 1, page_size: 20 }, { signal }),
-    enabled: open && !initialDiseno?.id,
-    placeholderData: keepPreviousData,
-  });
-
-  const disenos = disenosQuery.data?.items || [];
-  const selectedDiseno =
-    initialDiseno?.id
-      ? initialDiseno
-      : disenos.find((d) => String(d.id) === String(values.diseno_id)) || null;
+  const selectedDiseno = initialDiseno?.id ? initialDiseno : pickedDiseno;
   const selectedTipo = (selectedDiseno?.tipo || selectedDiseno?.clasificacion || '').toUpperCase();
   const maxSugerido = MAX_LOTE_BY_TIPO[selectedTipo] || null;
 
@@ -63,7 +49,6 @@ export function LoteImpresionModal({ open, onClose, initialDiseno = null }) {
       onClose();
     },
     onError: (err) => {
-      // Ante 422 LOTE_FUERA_DE_LIMITE conserva todos los datos escritos
       applyApiFormError(err, {
         setFieldErrors,
         setServerError,
@@ -88,7 +73,7 @@ export function LoteImpresionModal({ open, onClose, initialDiseno = null }) {
     const cantidad = Number(values.cantidad);
 
     if (!Number.isInteger(disenoId) || disenoId <= 0) {
-      errors.diseno_id = 'Selecciona un diseño válido.';
+      errors.diseno_id = 'Busca y selecciona un diseño.';
     }
     if (!Number.isInteger(cantidad) || cantidad <= 0) {
       errors.cantidad = 'La cantidad del lote debe ser un entero positivo.';
@@ -132,45 +117,43 @@ export function LoteImpresionModal({ open, onClose, initialDiseno = null }) {
             <strong>{initialDiseno.stock_minimo ?? '—'}</strong>
           </div>
         ) : (
-          <>
-            <FormField
-              id="lote-diseno-search"
-              label="Buscar diseño por título"
-              hint="Búsqueda paginada en servidor (máx. 20 coincidencias)."
-            >
-              {(props) => (
-                <input
-                  {...props}
-                  type="search"
-                  value={disenoSearch}
-                  onChange={(e) => setDisenoSearch(e.target.value)}
-                  placeholder="Escribe para filtrar diseños..."
-                />
-              )}
-            </FormField>
-
-            <FormField id="lote-diseno-id" label="Diseño" required error={fieldErrors.diseno_id}>
-              {(props) => (
-                <select
-                  {...props}
-                  name="diseno_id"
-                  value={values.diseno_id}
-                  onChange={handleChange}
-                  disabled={disenosQuery.isLoading}
-                >
-                  <option value="">
-                    {disenosQuery.isLoading ? 'Buscando diseños...' : 'Selecciona un diseño...'}
-                  </option>
-                  {disenos.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.titulo} (#{d.id}) · {d.tipo || d.clasificacion || 'REGULAR'} · Stock:{' '}
-                      {d.stock_actual ?? 0}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </FormField>
-          </>
+          <FormField id="lote-diseno-id" label="Diseño" required error={fieldErrors.diseno_id}>
+            {(props) => (
+              <AsyncCombobox
+                {...props}
+                enabled={open}
+                queryKey={['productor', 'disenos-lookup']}
+                fetchOptions={async ({ q, signal }) => {
+                  const res = await fetchDisenos({ q, page: 1, page_size: 20 }, { signal });
+                  return res.items;
+                }}
+                value={values.diseno_id}
+                selectedLabel={
+                  pickedDiseno ? `${pickedDiseno.titulo} (#${pickedDiseno.id})` : ''
+                }
+                onSelect={(d) => {
+                  setPickedDiseno(d);
+                  setValues((prev) => ({ ...prev, diseno_id: d ? String(d.id) : '' }));
+                  setFieldErrors((prev) => ({ ...prev, diseno_id: undefined }));
+                  if (serverError) setServerError(null);
+                }}
+                getOptionLabel={(d) => `${d.titulo} (#${d.id})`}
+                renderOption={(d) => (
+                  <div>
+                    <strong>{d.titulo}</strong>{' '}
+                    <span className={styles.mono} style={{ color: 'var(--color-text-muted)' }}>
+                      #{d.id}
+                    </span>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                      {d.tipo || d.clasificacion || 'REGULAR'} · Stock:{' '}
+                      {formatNumber(d.stock_actual ?? 0)}
+                    </div>
+                  </div>
+                )}
+                placeholder="Buscar diseño por título..."
+              />
+            )}
+          </FormField>
         )}
 
         <FormGrid>

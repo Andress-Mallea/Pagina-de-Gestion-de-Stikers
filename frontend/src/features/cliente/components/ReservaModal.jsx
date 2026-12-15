@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
-import { Button, FormAlert, FormField, FormGrid, Modal, useToast } from '../../../shared/ui';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AsyncCombobox, Button, FormAlert, FormField, FormGrid, Modal, useToast } from '../../../shared/ui';
 import { applyApiFormError } from '../../../shared/utils/formErrors';
 import { formatDate } from '../../../shared/utils/formatters';
 import { createReserva, fetchFeriasDisponibles } from '../api/clienteApi';
 import styles from '../styles/Cliente.module.css';
 
 const KNOWN_FIELDS = ['feria_id', 'diseno_id', 'cantidad', 'pagada'];
+
+function formatFeriaLabel(f) {
+  if (!f) return '';
+  const ciudad = f.ciudad ? ` — ${f.ciudad}` : '';
+  const fecha = f.fecha_inicio ? ` (${formatDate(f.fecha_inicio)})` : '';
+  return `${f.nombre}${ciudad}${fecha}`;
+}
 
 function validateReserva(values) {
   const errors = {};
@@ -16,7 +22,7 @@ function validateReserva(values) {
   const cantidad = Number(values.cantidad);
 
   if (!Number.isInteger(feriaId) || feriaId <= 0) {
-    errors.feria_id = 'Selecciona una feria disponible.';
+    errors.feria_id = 'Busca y selecciona una feria disponible.';
   }
   if (!Number.isInteger(disenoId) || disenoId <= 0) {
     errors.diseno_id = 'Selecciona o ingresa un diseño válido.';
@@ -31,9 +37,7 @@ export function ReservaModal({ open, onClose, initialDiseno = null }) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
 
-  const [feriaSearch, setFeriaSearch] = useState('');
-  const debouncedFeriaSearch = useDebouncedValue(feriaSearch, 300);
-
+  const [selectedFeria, setSelectedFeria] = useState(null);
   const [values, setValues] = useState({
     feria_id: '',
     diseno_id: initialDiseno?.id ? String(initialDiseno.id) : '',
@@ -54,24 +58,13 @@ export function ReservaModal({ open, onClose, initialDiseno = null }) {
     }
   }, [open, initialDiseno]);
 
-  // Carga paginada y buscable en servidor (máx. 20 resultados) solo mientras el modal está abierto
-  const feriasQuery = useQuery({
-    queryKey: ['cliente', 'ferias-disponibles', debouncedFeriaSearch],
-    queryFn: ({ signal }) =>
-      fetchFeriasDisponibles({ q: debouncedFeriaSearch, page: 1, page_size: 20 }, { signal }),
-    enabled: open,
-    placeholderData: keepPreviousData,
-  });
-
-  const ferias = feriasQuery.data?.items || [];
-
   const mutation = useMutation({
     mutationFn: createReserva,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['cliente', 'reservas'] });
       queryClient.invalidateQueries({ queryKey: ['catalogo'] });
       notify('Reserva creada correctamente.', 'success');
-      setFeriaSearch('');
+      setSelectedFeria(null);
       setValues({ feria_id: '', diseno_id: '', cantidad: '1', pagada: false });
       onClose();
     },
@@ -122,12 +115,7 @@ export function ReservaModal({ open, onClose, initialDiseno = null }) {
           <Button variant="secondary" onClick={onClose} disabled={mutation.isPending}>
             Cancelar
           </Button>
-          <Button
-            type="submit"
-            form="reserva-form"
-            loading={mutation.isPending}
-            disabled={feriasQuery.isLoading || Boolean(feriasQuery.error)}
-          >
+          <Button type="submit" form="reserva-form" loading={mutation.isPending}>
             Confirmar reserva
           </Button>
         </>
@@ -137,75 +125,43 @@ export function ReservaModal({ open, onClose, initialDiseno = null }) {
 
       <form id="reserva-form" className={styles.formStack} onSubmit={handleSubmit} noValidate>
         <FormField
-          id="res-feria-search"
-          label="Buscar feria por nombre o ciudad"
-          hint="Solo se muestran ferias abiertas a reservas (nunca liquidadas)."
-        >
-          {(props) => (
-            <input
-              {...props}
-              type="search"
-              value={feriaSearch}
-              onChange={(e) => setFeriaSearch(e.target.value)}
-              placeholder="Ej. Comic Fest, Santa Cruz..."
-            />
-          )}
-        </FormField>
-
-        <FormField
           id="res-feria-id"
           label="Feria"
           required
+          hint="Solo se muestran ferias abiertas a reservas (nunca liquidadas)."
           error={fieldErrors.feria_id}
         >
           {(props) => (
-            <>
-              <select
-                {...props}
-                name="feria_id"
-                value={values.feria_id}
-                onChange={handleChange}
-                disabled={feriasQuery.isLoading || ferias.length === 0}
-              >
-                <option value="">
-                  {feriasQuery.isLoading
-                    ? 'Cargando ferias disponibles...'
-                    : ferias.length === 0
-                      ? 'No hay ferias disponibles con esa búsqueda'
-                      : 'Selecciona una feria...'}
-                </option>
-                {ferias.map((feria) => (
-                  <option key={feria.id} value={feria.id}>
-                    {feria.nombre}
-                    {feria.ciudad ? ` — ${feria.ciudad}` : ''}
-                    {feria.fecha_inicio ? ` (${formatDate(feria.fecha_inicio)})` : ''}
-                    {feria.estado ? ` [${feria.estado.replaceAll('_', ' ')}]` : ''}
-                  </option>
-                ))}
-              </select>
-
-              {feriasQuery.error && (
-                <div
-                  role="alert"
-                  style={{
-                    marginTop: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                    color: 'var(--color-danger)',
-                    fontSize: '0.84rem',
-                  }}
-                >
-                  <span>
-                    {feriasQuery.error?.mensaje || 'No se pudieron cargar las ferias disponibles.'}
-                  </span>
-                  <Button size="sm" variant="secondary" onClick={() => feriasQuery.refetch()}>
-                    Reintentar
-                  </Button>
+            <AsyncCombobox
+              {...props}
+              enabled={open}
+              queryKey={['cliente', 'ferias-disponibles']}
+              fetchOptions={async ({ q, signal }) => {
+                const res = await fetchFeriasDisponibles({ q, page: 1, page_size: 20 }, { signal });
+                return res.items;
+              }}
+              value={values.feria_id}
+              selectedLabel={formatFeriaLabel(selectedFeria)}
+              onSelect={(feria) => {
+                setSelectedFeria(feria);
+                setValues((prev) => ({ ...prev, feria_id: feria ? String(feria.id) : '' }));
+                setFieldErrors((prev) => ({ ...prev, feria_id: undefined }));
+                if (serverError) setServerError(null);
+              }}
+              getOptionLabel={formatFeriaLabel}
+              renderOption={(f) => (
+                <div>
+                  <strong>{f.nombre}</strong>
+                  <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                    {f.ciudad ? `${f.ciudad} · ` : ''}
+                    {f.fecha_inicio ? formatDate(f.fecha_inicio) : 'Sin fecha'}
+                    {f.estado ? ` · ${f.estado.replaceAll('_', ' ')}` : ''}
+                  </div>
                 </div>
               )}
-            </>
+              placeholder="Buscar feria por nombre o ciudad..."
+              emptyMessage="No hay ferias disponibles con esa búsqueda."
+            />
           )}
         </FormField>
 
@@ -231,12 +187,7 @@ export function ReservaModal({ open, onClose, initialDiseno = null }) {
             )}
           </FormField>
 
-          <FormField
-            id="res-cantidad"
-            label="Cantidad"
-            required
-            error={fieldErrors.cantidad}
-          >
+          <FormField id="res-cantidad" label="Cantidad" required error={fieldErrors.cantidad}>
             {(props) => (
               <input
                 {...props}

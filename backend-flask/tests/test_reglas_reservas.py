@@ -180,3 +180,59 @@ def test_reserva_impaga_respeta_tope_cierre_dia_1_y_entrega_cancela(
     )
     assert tarde.status_code == 422
     assert tarde.get_json()["error"]["codigo"] == "RESERVA_IMPAGA_FUERA_DE_PLAZO"
+def test_reserva_en_stand_acepta_nombre_cliente_sin_id_y_mantiene_rn14(
+    app, client, clean_ops_db, make_auth_headers, monkeypatch
+):
+    reloj = {"ahora": datetime(2026, 12, 20, 16, 0, tzinfo=timezone.utc)}
+    fake_inv = FakeReservaInventoryClient({100: 3})
+    monkeypatch.setattr(
+        reservas_routes,
+        "get_reserva_service",
+        lambda: ReservaService(inventory_client=fake_inv, clock=lambda: reloj["ahora"]),
+    )
+
+    h_gestor = make_auth_headers(rol="GESTOR_INVENTARIO", user_id=12, email="andres@negocio.bo")
+    h_cli = make_auth_headers(rol="CLIENTE", user_id=20, email="cliente1@negocio.bo")
+
+    with app.app_context():
+        feria_id = _crear_feria(cierre_dia_1=datetime(2026, 12, 20, 22, 0, tzinfo=timezone.utc))
+
+    # 1. Sin cliente_id ni nombre_cliente -> 400 CLIENTE_REQUERIDO
+    sin_datos = client.post(
+        f"/api/ferias/{feria_id}/reservas",
+        json={"diseno_id": 100, "cantidad": 1, "tipo_pago": "SIN_PAGAR"},
+        headers=h_gestor,
+    )
+    assert sin_datos.status_code == 400
+    assert sin_datos.get_json()["error"]["codigo"] == "CLIENTE_REQUERIDO"
+    assert sin_datos.get_json()["error"]["campo"] == "nombre_cliente"
+
+    # 2. Stand con nombre_cliente y sin cliente_id -> 201 OK y bloquea stock
+    creada = client.post(
+        f"/api/ferias/{feria_id}/reservas",
+        json={
+            "diseno_id": 100,
+            "cantidad": 1,
+            "tipo_pago": "PAGADA",
+            "nombre_cliente": "María López",
+        },
+        headers=h_gestor,
+    )
+    assert creada.status_code == 201
+    body = creada.get_json()
+    assert body["cliente_id"] is None
+    assert body["nombre_cliente"] == "María López"
+    assert fake_inv.stock_reservado[100] == 1
+
+    # 3. Aparece en el listado de la feria para el stand
+    listado = client.get(f"/api/ferias/{feria_id}/reservas", headers=h_gestor)
+    assert listado.status_code == 200
+    assert listado.get_json()["items"][0]["nombre_cliente"] == "María López"
+
+    # 4. RN-14: un CLIENTE no la ve en /api/mis-reservas y recibe 403 si intenta verla o cancelarla
+    mis = client.get("/api/mis-reservas", headers=h_cli)
+    assert mis.status_code == 200
+    assert mis.get_json()["meta"]["total_items"] == 0
+
+    assert client.get(f"/api/mis-reservas/{body['id']}", headers=h_cli).status_code == 403
+    assert client.patch(f"/api/reservas/{body['id']}/cancelar", headers=h_cli).status_code == 403

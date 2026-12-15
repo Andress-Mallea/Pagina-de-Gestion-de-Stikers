@@ -50,6 +50,23 @@ const EncargosProductorPage = lazy(() =>
   })),
 );
 
+// Gestor de Inventario (PR 5)
+const ConteosFeriaPage = lazy(() =>
+  import('../features/inventario/pages/ConteosFeriaPage').then((m) => ({
+    default: m.ConteosFeriaPage,
+  })),
+);
+const MermasStockPage = lazy(() =>
+  import('../features/inventario/pages/MermasStockPage').then((m) => ({
+    default: m.MermasStockPage,
+  })),
+);
+const ReservasStandPage = lazy(() =>
+  import('../features/inventario/pages/ReservasStandPage').then((m) => ({
+    default: m.ReservasStandPage,
+  })),
+);
+
 function withSuspense(element) {
   return <Suspense fallback={<LoadingState label="Cargando vista..." />}>{element}</Suspense>;
 }
@@ -80,7 +97,7 @@ export const router = createBrowserRouter([
       {
         element: <Layout />,
         children: [
-          // 1. PRODUCTOR (Leonardo · PR 4 completo)
+          // 1. PRODUCTOR (Leonardo · PR 4)
           {
             path: '/productor',
             element: <RoleGuard allowedRoles={[ROLES.PRODUCTOR]} />,
@@ -101,7 +118,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 2. CAJERA (Camille)
+          // 2. CAJERA (Camille · PR 6)
           {
             path: '/cajera',
             element: <RoleGuard allowedRoles={[ROLES.CAJERA]} />,
@@ -146,7 +163,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 3. GESTOR_INVENTARIO (Andrés)
+          // 3. GESTOR_INVENTARIO (Andrés · PR 5 completo)
           {
             path: '/inventario',
             element: <RoleGuard allowedRoles={[ROLES.GESTOR_INVENTARIO]} />,
@@ -154,56 +171,20 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="conteos" replace /> },
               {
                 path: 'conteos',
-                element: (
-                  <RolePlaceholderPage
-                    title="Conteos Pre y Post Feria"
-                    role="GESTOR_INVENTARIO"
-                    hu="HU-05"
-                    nextPr="PR 5"
-                    description="Registro inicial/final por producto y detección de sobrante imposible (RN-13)."
-                  />
-                ),
+                element: withSuspense(<ConteosFeriaPage />),
               },
               {
                 path: 'mermas',
-                element: (
-                  <RolePlaceholderPage
-                    title="Mermas y Alertas de Stock"
-                    role="GESTOR_INVENTARIO"
-                    hu="HU-06"
-                    nextPr="PR 5"
-                    description="Resolución por categoría (RN-11) y alertas bajo stock mínimo."
-                  />
-                ),
+                element: withSuspense(<MermasStockPage />),
               },
               {
                 path: 'reservas',
-                element: (
-                  <RolePlaceholderPage
-                    title="Reservas en Stand"
-                    role="GESTOR_INVENTARIO"
-                    hu="HU-08"
-                    nextPr="PR 5"
-                    description="Entrega, cancelación y liberación automática de reservas impagas vencidas (RN-10)."
-                  />
-                ),
-              },
-              {
-                path: 'mis-disenos',
-                element: (
-                  <RolePlaceholderPage
-                    title="Mis Diseños"
-                    role="GESTOR_INVENTARIO"
-                    hu="HU-03"
-                    nextPr="PR 5"
-                    description="Gestión exclusiva de diseños propios respetando autoría (RN-01)."
-                  />
-                ),
+                element: withSuspense(<ReservasStandPage />),
               },
             ],
           },
 
-          // 4. CLIENTE (PR 3 completo)
+          // 4. CLIENTE (PR 3)
           {
             path: '/cliente',
             element: <RoleGuard allowedRoles={[ROLES.CLIENTE]} />,
@@ -224,7 +205,7 @@ export const router = createBrowserRouter([
             ],
           },
 
-          // 5. ADMIN (Panel propio de 3 vistas, sin admin de Django)
+          // 5. ADMIN (Panel propio de 3 vistas · PR 7)
           {
             path: '/admin',
             element: <RoleGuard allowedRoles={[ROLES.ADMIN]} />,

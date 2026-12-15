@@ -103,16 +103,28 @@ class ReservaService:
 
         if actor.rol == "CLIENTE":
             cliente_id = actor.id
+            nombre_cliente = self.repo.get_usuario_nombre(actor.id) or actor.email
         else:
-            if dto.cliente_id is None:
-                raise ValidationError(
-                    "Debes indicar cliente_id al registrar una reserva desde el stand.",
-                    "CLIENTE_REQUERIDO",
-                    "cliente_id",
-                )
-            if not self.repo.usuario_exists(dto.cliente_id):
-                raise NotFoundError("El cliente indicado no existe.", "CLIENTE_NO_ENCONTRADO", "cliente_id")
             cliente_id = dto.cliente_id
+            nombre_cliente = dto.nombre_cliente
+
+            if cliente_id is None and not nombre_cliente:
+                raise ValidationError(
+                    "Debes indicar nombre_cliente (o cliente_id) al registrar una reserva desde el stand.",
+                    "CLIENTE_REQUERIDO",
+                    "nombre_cliente",
+                )
+
+            if cliente_id is not None:
+                nombre_usuario = self.repo.get_usuario_nombre(cliente_id)
+                if nombre_usuario is None:
+                    raise NotFoundError(
+                        "El cliente indicado no existe.",
+                        "CLIENTE_NO_ENCONTRADO",
+                        "cliente_id",
+                    )
+                if not nombre_cliente:
+                    nombre_cliente = nombre_usuario
 
         # RN-10: PAGADA bloquea sin vencimiento; SIN_PAGAR vence en TTL con tope en cierre_dia_1
         expira_en = None
@@ -137,6 +149,7 @@ class ReservaService:
         reserva = Reserva(
             feria_id=feria.id,
             cliente_id=cliente_id,
+            nombre_cliente=nombre_cliente,
             diseno_id=dto.diseno_id,
             cantidad=dto.cantidad,
             tipo_pago=dto.tipo_pago,
