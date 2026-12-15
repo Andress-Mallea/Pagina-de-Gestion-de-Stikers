@@ -204,3 +204,99 @@ def test_ferias_disponibles_para_reserva_filtra_liquidadas_y_permite_cliente(
     busq = client.get("/api/ferias/disponibles?q=Santa%20Cruz", headers=h_gestor)
     assert busq.status_code == 200
     assert [i["id"] for i in busq.get_json()["items"]] == [id_activa]
+def test_detalle_feria_incluye_total_ventas_activas_y_ultimo_cierre_caja(
+    app, client, clean_ops_db, make_auth_headers
+):
+    from decimal import Decimal
+    from app.models import CierreCaja, Venta
+
+    h_cajera = make_auth_headers(rol="CAJERA", user_id=10)
+
+    with app.app_context():
+        feria = Feria(
+            nombre="Feria Detalle Caja",
+            ciudad="Santa Cruz",
+            fecha_inicio=date(2027, 5, 1),
+            fecha_fin=date(2027, 5, 2),
+            cierre_dia_1=datetime(2027, 5, 1, 22, 0, tzinfo=timezone.utc),
+            estado="VENTAS_CERRADAS",
+        )
+        db.session.add(feria)
+        db.session.flush()
+
+        db.session.add_all(
+            [
+                Venta(
+                    codigo_comprobante="DET-ACT-1",
+                    feria_id=feria.id,
+                    cajero_id=10,
+                    subtotal=Decimal("100.00"),
+                    descuento_promo=Decimal("0.00"),
+                    total=Decimal("100.00"),
+                    monto_recibido=Decimal("100.00"),
+                    vuelto=Decimal("0.00"),
+                    estado="ACTIVA",
+                ),
+                Venta(
+                    codigo_comprobante="DET-CAM-1",
+                    feria_id=feria.id,
+                    cajero_id=10,
+                    subtotal=Decimal("50.00"),
+                    descuento_promo=Decimal("0.00"),
+                    total=Decimal("50.00"),
+                    monto_recibido=Decimal("50.00"),
+                    vuelto=Decimal("0.00"),
+                    estado="CAMBIADA",
+                ),
+                Venta(
+                    codigo_comprobante="DET-ANU-1",
+                    feria_id=feria.id,
+                    cajero_id=10,
+                    subtotal=Decimal("40.00"),
+                    descuento_promo=Decimal("0.00"),
+                    total=Decimal("40.00"),
+                    monto_recibido=Decimal("40.00"),
+                    vuelto=Decimal("0.00"),
+                    estado="ANULADA",
+                ),
+            ]
+        )
+        db.session.commit()
+        feria_id = feria.id
+
+    # Sin cierre de caja todavía: suma ACTIVA + CAMBIADA (150.0) y ultimo_cierre_caja es None
+    r_sin_cierre = client.get(f"/api/ferias/{feria_id}", headers=h_cajera)
+    assert r_sin_cierre.status_code == 200
+    b1 = r_sin_cierre.get_json()
+    assert b1["total_ventas_activas"] == 150.0
+    assert b1["ultimo_cierre_caja"] is None
+
+    # Al registrar dos cierres, el detalle expone el último por id DESC
+    with app.app_context():
+        c1 = CierreCaja(
+            feria_id=feria_id,
+            responsable_id=10,
+            efectivo_contado=Decimal("140.00"),
+            ventas_registradas_snapshot=Decimal("150.00"),
+            diferencia=Decimal("-10.00"),
+        )
+        c2 = CierreCaja(
+            feria_id=feria_id,
+            responsable_id=10,
+            efectivo_contado=Decimal("155.00"),
+            ventas_registradas_snapshot=Decimal("150.00"),
+            diferencia=Decimal("5.00"),
+        )
+        db.session.add_all([c1, c2])
+        db.session.commit()
+        c2_id = c2.id
+
+    r_con_cierre = client.get(f"/api/ferias/{feria_id}", headers=h_cajera)
+    assert r_con_cierre.status_code == 200
+    b2 = r_con_cierre.get_json()
+    assert b2["total_ventas_activas"] == 150.0
+    assert b2["ultimo_cierre_caja"] == {
+        "id": c2_id,
+        "efectivo_contado": 155.0,
+        "diferencia": 5.0,
+    }

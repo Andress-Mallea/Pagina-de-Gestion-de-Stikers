@@ -187,3 +187,84 @@ def test_cierre_caja_registra_diferencia_contra_ventas_activas(app, client, clea
     assert data["ventas_registradas_snapshot"] == "350.00"
     assert data["efectivo_contado"] == "335.00"
     assert data["diferencia"] == "-15.00"
+def test_liquidacion_usa_ultimo_cierre_de_caja_como_base_de_ingresos(
+    app, client, clean_ops_db, make_auth_headers
+):
+    from datetime import date, datetime, timezone
+    from decimal import Decimal
+    from app.extensions import db
+    from app.models import CierreCaja, Feria, GastoFeria, TipoGasto, Venta
+
+    h_cajera = make_auth_headers(rol="CAJERA", user_id=10)
+
+    with app.app_context():
+        feria = Feria(
+            nombre="Feria Liquidacion Desde Cierre",
+            ciudad="Santa Cruz",
+            fecha_inicio=date(2027, 6, 10),
+            fecha_fin=date(2027, 6, 11),
+            cierre_dia_1=datetime(2027, 6, 10, 22, 0, tzinfo=timezone.utc),
+            estado="VENTAS_CERRADAS",
+        )
+        db.session.add(feria)
+        db.session.flush()
+
+        stand = db.session.query(TipoGasto).filter_by(codigo="STAND").one()
+        db.session.add(
+            GastoFeria(
+                feria_id=feria.id,
+                tipo_gasto_id=stand.id,
+                registrado_por_id=10,
+                monto=Decimal("1000.00"),
+                descripcion="Stand",
+            )
+        )
+        # POS registra Bs 1400 (tramo <= 1500 -> Bs 150/hermano), pero el último cierre declara Bs 1900 (tramo > 1800 -> Bs 200/hermano)
+        db.session.add(
+            Venta(
+                codigo_comprobante="LIQ-POS-1",
+                feria_id=feria.id,
+                cajero_id=10,
+                subtotal=Decimal("1400.00"),
+                descuento_promo=Decimal("0.00"),
+                total=Decimal("1400.00"),
+                monto_recibido=Decimal("1400.00"),
+                vuelto=Decimal("0.00"),
+                estado="ACTIVA",
+            )
+        )
+        db.session.add_all(
+            [
+                CierreCaja(
+                    feria_id=feria.id,
+                    responsable_id=10,
+                    efectivo_contado=Decimal("1400.00"),
+                    ventas_registradas_snapshot=Decimal("1400.00"),
+                    diferencia=Decimal("0.00"),
+                ),
+                CierreCaja(
+                    feria_id=feria.id,
+                    responsable_id=10,
+                    efectivo_contado=Decimal("1900.00"),
+                    ventas_registradas_snapshot=Decimal("1400.00"),
+                    diferencia=Decimal("500.00"),
+                ),
+            ]
+        )
+        db.session.commit()
+        feria_id = feria.id
+
+    resp = client.post(
+        f"/api/ferias/{feria_id}/liquidar",
+        json={"bono_comida_especial": "0.00"},
+        headers=h_cajera,
+    )
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body["total_ventas"] == "1900.00"
+    assert body["total_gastos"] == "1000.00"
+    assert body["ganancia_neta"] == "900.00"
+    assert body["porcentaje_margen"] == "90.00"
+    assert body["recomendada_volver"] is True
+    assert body["asignacion_por_hermano"] == "200.00"
+    assert body["fondo_comun"] == "300.00"

@@ -1,11 +1,11 @@
 from typing import Optional
-
+from decimal import Decimal
 from sqlalchemy import func, or_, select
 
 from app.common.pagination import PaginationParams
 from app.dtos.feria_dto import FeriaFilterDTO
 from app.extensions import db
-from app.models import Feria
+from app.models import CierreCaja, Feria, Venta
 
 SORT_COLUMNS = {
     "id": Feria.id,
@@ -89,3 +89,18 @@ class FeriaRepository:
         )
         items = list(db.session.scalars(stmt).all())
         return items, total
+    def sum_ventas_activas_feria(self, feria_id: int) -> Decimal:
+        stmt = select(func.coalesce(func.sum(Venta.total), 0)).where(
+            Venta.feria_id == feria_id,
+            Venta.estado.in_(("ACTIVA", "CAMBIADA")),
+        )
+        return Decimal(str(db.session.execute(stmt).scalar_one())).quantize(Decimal("0.01"))
+
+    def get_ultimo_cierre_caja(self, feria_id: int) -> Optional[CierreCaja]:
+        stmt = (
+            select(CierreCaja)
+            .where(CierreCaja.feria_id == feria_id)
+            .order_by(CierreCaja.id.desc())
+            .limit(1)
+        )
+        return db.session.scalars(stmt).first()

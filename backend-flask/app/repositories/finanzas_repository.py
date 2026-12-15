@@ -72,3 +72,11 @@ class FinanzasRepository:
 
     def commit(self) -> None:
         db.session.commit()
+    def get_ultimo_cierre_caja(self, feria_id: int) -> Optional[CierreCaja]:
+        stmt = (
+            select(CierreCaja)
+            .where(CierreCaja.feria_id == feria_id)
+            .order_by(CierreCaja.id.desc())
+            .limit(1)
+        )
+        return db.session.scalars(stmt).first()

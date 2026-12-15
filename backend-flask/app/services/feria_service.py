@@ -27,9 +27,15 @@ class FeriaService:
     def get_feria(self, feria_id: int) -> dict:
         feria = self.repo.get_by_id(feria_id)
         if not feria:
-            raise NotFoundError("La feria solicitada no existe.", "FERIA_NO_ENCONTRADA")
-        return serialize_feria(feria)
-
+            raise NotFoundError("La feria solicitada no existe.", "FERIA_NO_ENCONTRADA", "feria_id")
+        total_ventas_activas = self.repo.sum_ventas_activas_feria(feria.id)
+        ultimo_cierre = self.repo.get_ultimo_cierre_caja(feria.id)
+        return serialize_feria(
+            feria,
+            total_ventas_activas=total_ventas_activas,
+            ultimo_cierre=ultimo_cierre,
+            include_resumen_caja=True,
+        )
     def create_feria(self, dto: CreateFeriaDTO) -> dict:
         feria = Feria(
             nombre=dto.nombre,

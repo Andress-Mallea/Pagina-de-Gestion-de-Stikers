@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Optional
-
+from decimal import Decimal
 from app.common.errors import ValidationError
 
 ESTADOS_FERIA_VALIDOS = frozenset(
@@ -131,8 +131,14 @@ class FeriaFilterDTO:
         return cls(estado=estado, ciudad=ciudad, desde=desde, hasta=hasta, q=q)
 
 
-def serialize_feria(feria) -> dict:
-    return {
+def serialize_feria(
+    feria,
+    *,
+    total_ventas_activas: Optional[Decimal] = None,
+    ultimo_cierre=None,
+    include_resumen_caja: bool = False,
+) -> dict:
+    payload = {
         "id": feria.id,
         "nombre": feria.nombre,
         "ciudad": feria.ciudad,
@@ -142,6 +148,25 @@ def serialize_feria(feria) -> dict:
         "estado": feria.estado,
         "creado_en": feria.creado_en.isoformat(),
     }
+    if include_resumen_caja:
+        total_dec = (
+            total_ventas_activas if total_ventas_activas is not None else Decimal("0.00")
+        ).quantize(Decimal("0.01"))
+        payload["total_ventas_activas"] = float(total_dec)
+        payload["ultimo_cierre_caja"] = (
+            {
+                "id": ultimo_cierre.id,
+                "efectivo_contado": float(
+                    Decimal(str(ultimo_cierre.efectivo_contado)).quantize(Decimal("0.01"))
+                ),
+                "diferencia": float(
+                    Decimal(str(ultimo_cierre.diferencia)).quantize(Decimal("0.01"))
+                ),
+            }
+            if ultimo_cierre is not None
+            else None
+        )
+    return payload
 def serialize_feria_disponible(feria) -> dict:
     """Proyección reducida para selección de feria en reservas (sin datos internos, RN-14)."""
     return {

@@ -178,7 +178,11 @@ class FinanzasService:
         # RN-03: solo se liquida desde VENTAS_CERRADAS -> LIQUIDADA
         FeriaStateMachine.validate_transition(feria.estado, "LIQUIDADA")
 
-        total_ventas = self.repo.sum_ventas_activas_feria(feria.id)
+        ultimo_cierre = self.repo.get_ultimo_cierre_caja(feria_id)
+        if ultimo_cierre is not None:
+            total_ventas = Decimal(str(ultimo_cierre.efectivo_contado)).quantize(Decimal("0.01"))
+        else:
+            total_ventas = self.repo.sum_ventas_activas_feria(feria_id)
         total_gastos = self.repo.sum_gastos_feria(feria.id)
 
         calculo = calcular_liquidacion_feria(
