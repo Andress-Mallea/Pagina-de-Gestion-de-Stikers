@@ -58,12 +58,11 @@ class FinanzasRepository:
         return Decimal(str(db.session.execute(stmt).scalar_one())).quantize(Decimal("0.01"))
 
     def sum_ventas_activas_feria(self, feria_id: int, cajero_id: Optional[int] = None) -> Decimal:
-        conditions = [Venta.feria_id == feria_id, Venta.estado == "ACTIVA"]
+        conditions = [Venta.feria_id == feria_id, Venta.estado.in_(("ACTIVA", "CAMBIADA"))]
         if cajero_id is not None:
             conditions.append(Venta.cajero_id == cajero_id)
         stmt = select(func.coalesce(func.sum(Venta.total), 0)).where(*conditions)
         return Decimal(str(db.session.execute(stmt).scalar_one())).quantize(Decimal("0.01"))
-
     def get_liquidacion_by_feria_id(self, feria_id: int) -> Optional[LiquidacionFeria]:
         stmt = select(LiquidacionFeria).where(LiquidacionFeria.feria_id == feria_id)
         return db.session.scalars(stmt).first()
