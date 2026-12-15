@@ -1,0 +1,74 @@
+from flask import Flask, jsonify
+from sqlalchemy import text
+from werkzeug.exceptions import BadRequest, MethodNotAllowed, NotFound
+
+from app.common.errors import AppError, NotFoundError, ValidationError
+from app.config import Config
+from app.extensions import cors, db, limiter, migrate
+
+
+def create_app(config_overrides: dict | None = None) -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(Config)
+
+    if config_overrides:
+        app.config.update(config_overrides)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+    cors.init_app(
+        app,
+        resources={r"/api/*": {"origins": app.config["CORS_ALLOWED_ORIGINS"]}},
+        supports_credentials=True,
+    )
+    limiter.init_app(app)
+
+    # Importar modelos para que SQLAlchemy y Alembic los registren en metadata
+    from app import models as _models  # noqa: F401
+
+    _register_error_handlers(app)
+
+    @app.get("/api/health")
+    def health_check():
+        schema = db.session.execute(
+            text("SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'ops'")
+        ).scalar_one_or_none()
+        return jsonify({"status": "ok", "service": "flask", "schema": schema}), 200
+
+    return app
+
+
+def _register_error_handlers(app: Flask) -> None:
+    """Manejador centralizado único para excepciones de dominio en Flask."""
+
+    @app.errorhandler(AppError)
+    def handle_app_error(exc: AppError):
+        return jsonify(exc.to_dict()), exc.status_code
+
+    @app.errorhandler(BadRequest)
+    def handle_bad_request(_exc: BadRequest):
+        err = ValidationError(
+            mensaje="El cuerpo o los parámetros de la petición no son válidos.",
+            codigo="JSON_INVALIDO",
+        )
+        return jsonify(err.to_dict()), err.status_code
+
+    @app.errorhandler(NotFound)
+    def handle_not_found(_exc: NotFound):
+        err = NotFoundError(mensaje="La ruta o recurso solicitado no existe.")
+        return jsonify(err.to_dict()), err.status_code
+
+    @app.errorhandler(MethodNotAllowed)
+    def handle_method_not_allowed(_exc: MethodNotAllowed):
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "codigo": "METODO_NO_PERMITIDO",
+                        "mensaje": "Método HTTP no permitido para esta ruta.",
+                        "campo": None,
+                    }
+                }
+            ),
+            405,
+        )
