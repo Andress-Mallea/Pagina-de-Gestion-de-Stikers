@@ -11,6 +11,7 @@ import { RolePlaceholderPage } from '../shared/ui/RolePlaceholderPage';
 import { Layout } from './Layout';
 import { ROLES, getDefaultRouteForRole } from './roleConfig';
 
+// Cliente (PR 3)
 const PublicCatalogPage = lazy(() =>
   import('../features/cliente/pages/PublicCatalogPage').then((m) => ({
     default: m.PublicCatalogPage,
@@ -29,6 +30,23 @@ const MisReservasEncargosPage = lazy(() =>
 const MisComprobantesPage = lazy(() =>
   import('../features/cliente/pages/MisComprobantesPage').then((m) => ({
     default: m.MisComprobantesPage,
+  })),
+);
+
+// Productor (PR 4)
+const MisDisenosPage = lazy(() =>
+  import('../features/productor/pages/MisDisenosPage').then((m) => ({
+    default: m.MisDisenosPage,
+  })),
+);
+const ProduccionPage = lazy(() =>
+  import('../features/productor/pages/ProduccionPage').then((m) => ({
+    default: m.ProduccionPage,
+  })),
+);
+const EncargosProductorPage = lazy(() =>
+  import('../features/productor/pages/EncargosProductorPage').then((m) => ({
+    default: m.EncargosProductorPage,
   })),
 );
 
@@ -62,7 +80,7 @@ export const router = createBrowserRouter([
       {
         element: <Layout />,
         children: [
-          // 1. PRODUCTOR (Leonardo)
+          // 1. PRODUCTOR (Leonardo · PR 4 completo)
           {
             path: '/productor',
             element: <RoleGuard allowedRoles={[ROLES.PRODUCTOR]} />,
@@ -70,39 +88,15 @@ export const router = createBrowserRouter([
               { index: true, element: <Navigate to="disenos" replace /> },
               {
                 path: 'disenos',
-                element: (
-                  <RolePlaceholderPage
-                    title="Mis Diseños y Autoría"
-                    role="PRODUCTOR"
-                    hu="HU-03"
-                    nextPr="PR 4"
-                    description="CRUD de diseños propios y gestión de consentimientos explícitos (RN-01)."
-                  />
-                ),
+                element: withSuspense(<MisDisenosPage scopePrefix="productor" />),
               },
               {
                 path: 'produccion',
-                element: (
-                  <RolePlaceholderPage
-                    title="Lotes de Impresión y Proveedores"
-                    role="PRODUCTOR"
-                    hu="HU-04"
-                    nextPr="PR 4"
-                    description="Validación de plazos de proveedor (RN-02), límites de lote y alertas de stock mínimo (RN-07)."
-                  />
-                ),
+                element: withSuspense(<ProduccionPage />),
               },
               {
                 path: 'encargos',
-                element: (
-                  <RolePlaceholderPage
-                    title="Gestión de Encargos"
-                    role="PRODUCTOR"
-                    hu="HU-08"
-                    nextPr="PR 4"
-                    description="Aprobación, rechazo, entrega y cancelación de encargos personalizados (RN-12)."
-                  />
-                ),
+                element: withSuspense(<EncargosProductorPage />),
               },
             ],
           },
