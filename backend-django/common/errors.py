@@ -56,3 +56,6 @@ class ConflictError(AppError):
 class BusinessRuleError(AppError):
     status_code = 422
     default_codigo = "REGLA_DE_NEGOCIO_INCUMPLIDA"
+class RateLimitError(AppError):
+    status_code = 429
+    default_codigo = "DEMASIADAS_PETICIONES"

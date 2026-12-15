@@ -1,6 +1,6 @@
 from django.db import connection
 from django.http import JsonResponse
-from django.urls import path
+from django.urls import include, path
 
 
 def health_check(_request):
@@ -12,4 +12,5 @@ def health_check(_request):
 
 urlpatterns = [
     path("api/health/", health_check, name="health-check"),
+    path("api/auth/", include("apps.identidad.urls")),
 ]
