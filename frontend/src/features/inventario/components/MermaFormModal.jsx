@@ -14,6 +14,15 @@ const KNOWN_FIELDS = [
   'motivo',
 ];
 
+const RESOLUCIONES_MERMA = [
+  { value: 'PERDIDA', label: 'Pérdida (no vendible / arte dañado)' },
+  { value: 'PRECIO_BS1', label: 'Precio fijo Bs 1 (stickers defectuosos)' },
+  { value: 'DESCUENTO', label: 'Venta con descuento (pines/llaveros ≤ 80%)' },
+  { value: 'BAJA_VENDIDO', label: 'Baja por vendido / rematado' },
+];
+
+const RESOLUCIONES_VALIDAS = new Set(RESOLUCIONES_MERMA.map((opt) => opt.value));
+
 export function MermaFormModal({ open, onClose, categoriasById }) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
@@ -67,9 +76,16 @@ export function MermaFormModal({ open, onClose, categoriasById }) {
 
   function handleChange(event) {
     const { name, value } = event.target;
-    setValues((prev) => ({ ...prev, [name]: value }));
+    setValues((prev) => ({
+      ...prev,
+      [name]: value,
+      ...(name === 'tipo_resolucion' && value !== 'DESCUENTO' ? { descuento_porcentaje: '' } : {}),
+    }));
     if (fieldErrors[name]) {
       setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
+    }
+    if (name === 'tipo_resolucion' && fieldErrors.descuento_porcentaje) {
+      setFieldErrors((prev) => ({ ...prev, descuento_porcentaje: undefined }));
     }
     if (serverError) setServerError(null);
   }
@@ -86,13 +102,13 @@ export function MermaFormModal({ open, onClose, categoriasById }) {
     if (!Number.isInteger(cantidad) || cantidad <= 0) {
       errors.cantidad = 'La cantidad dañada debe ser un entero ≥ 1.';
     }
-    if (!values.tipo_resolucion) {
-      errors.tipo_resolucion = 'Selecciona el tipo de resolución.';
+    if (!RESOLUCIONES_VALIDAS.has(values.tipo_resolucion)) {
+      errors.tipo_resolucion = 'Selecciona un tipo de resolución válido.';
     }
-    if (values.tipo_resolucion === 'VENDIBLE' && values.descuento_porcentaje !== '') {
+    if (values.tipo_resolucion === 'DESCUENTO') {
       const desc = Number(values.descuento_porcentaje);
-      if (!Number.isFinite(desc) || desc < 0 || desc > 100) {
-        errors.descuento_porcentaje = 'Ingresa un porcentaje entre 0 y 100.';
+      if (values.descuento_porcentaje === '' || !Number.isFinite(desc) || desc <= 0 || desc > 100) {
+        errors.descuento_porcentaje = 'Ingresa un porcentaje mayor a 0 y hasta 100.';
       }
     }
 
@@ -104,7 +120,7 @@ export function MermaFormModal({ open, onClose, categoriasById }) {
     mutation.mutate({
       ...values,
       descuento_porcentaje:
-        values.tipo_resolucion === 'VENDIBLE' ? values.descuento_porcentaje : '',
+        values.tipo_resolucion === 'DESCUENTO' ? values.descuento_porcentaje : '',
     });
   }
 
@@ -129,9 +145,9 @@ export function MermaFormModal({ open, onClose, categoriasById }) {
 
       <form id="merma-form" className={styles.formStack} onSubmit={handleSubmit} noValidate>
         <div className={styles.infoBanner}>
-          <strong>Regla RN-11:</strong> Stickers vendibles salen a precio fijo Bs 1 · Pines y
-          llaveros admiten hasta 80% de descuento · Artes dañados solo admiten{' '}
-          <strong>PERDIDA</strong> (el backend bloquea descuentos con <code>422</code>).
+          <strong>Regla RN-11:</strong> Stickers vendibles salen a <strong>Precio fijo Bs 1</strong>{' '}
+          · Pines y llaveros admiten <strong>Descuento</strong> hasta 80% · Artes dañados solo
+          admiten <strong>PERDIDA</strong> (el backend bloquea descuentos con <code>422</code>).
         </div>
 
         <FormField
@@ -209,18 +225,22 @@ export function MermaFormModal({ open, onClose, categoriasById }) {
                 value={values.tipo_resolucion}
                 onChange={handleChange}
               >
-                <option value="PERDIDA">Pérdida (no vendible / arte dañado)</option>
-                <option value="VENDIBLE">Vendible con defecto (Bs 1 sticker / ≤80% pin-llavero)</option>
+                {RESOLUCIONES_MERMA.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             )}
           </FormField>
         </FormGrid>
 
-        {values.tipo_resolucion === 'VENDIBLE' && (
+        {values.tipo_resolucion === 'DESCUENTO' && (
           <FormField
             id="mer-descuento"
             label="Descuento % (para pines/llaveros)"
-            hint="Máximo permitido por RN-11: 80%. Para stickers defectuosos se aplica precio fijo Bs 1."
+            required
+            hint="Máximo permitido por RN-11: 80%."
             error={fieldErrors.descuento_porcentaje}
           >
             {(props) => (
@@ -228,7 +248,7 @@ export function MermaFormModal({ open, onClose, categoriasById }) {
                 {...props}
                 name="descuento_porcentaje"
                 type="number"
-                min="0"
+                min="1"
                 max="100"
                 step="1"
                 value={values.descuento_porcentaje}

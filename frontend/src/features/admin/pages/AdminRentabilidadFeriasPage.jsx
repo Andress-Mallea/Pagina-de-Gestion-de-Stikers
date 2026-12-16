@@ -220,28 +220,7 @@ export function AdminRentabilidadFeriasPage() {
               </select>
             </div>
 
-            <div className={styles.filterField}>
-              <label className={styles.filterLabel} htmlFor="adm-rent-estado">
-                Estado de feria
-              </label>
-              <select
-                id="adm-rent-estado"
-                className={styles.filterControl}
-                value={table.filters.estado}
-                onChange={(e) => table.setFilter('estado', e.target.value)}
-              >
-                <option value="">Todos</option>
-                <option value="LIQUIDADA">Liquidada</option>
-                <option value="VENTAS_CERRADAS">Ventas cerradas</option>
-                <option value="EN_CURSO">En curso</option>
-              </select>
-            </div>
-
-            {table.hasActiveFilters && (
-              <Button variant="secondary" size="sm" onClick={table.resetFilters}>
-                Limpiar
-              </Button>
-            )}
+            
           </div>
         }
       />

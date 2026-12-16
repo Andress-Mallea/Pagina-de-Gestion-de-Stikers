@@ -12,6 +12,13 @@ import {
 import { MermaFormModal } from '../components/MermaFormModal';
 import styles from '../styles/Inventario.module.css';
 
+const RESOLUCION_META = {
+  PERDIDA: { label: 'Pérdida', tone: 'danger' },
+  PRECIO_BS1: { label: 'Precio Bs 1', tone: 'info' },
+  DESCUENTO: { label: 'Descuento', tone: 'warning' },
+  BAJA_VENDIDO: { label: 'Baja vendido', tone: 'neutral' },
+};
+
 export function MermasStockPage() {
   const table = useServerTableParams({
     defaultSort: 'id',
@@ -86,7 +93,15 @@ export function MermasStockPage() {
       {
         key: 'tipo_resolucion',
         label: 'Resolución',
-        render: (r) => <StatusBadge status={r.tipo_resolucion || 'PERDIDA'} />,
+        render: (r) => {
+          const code = String(r.tipo_resolucion || 'PERDIDA').toUpperCase();
+          const meta = RESOLUCION_META[code];
+          return meta ? (
+            <StatusBadge tone={meta.tone} label={meta.label} />
+          ) : (
+            <StatusBadge status={code} />
+          );
+        },
       },
       {
         key: 'precio_o_desc',
@@ -130,13 +145,15 @@ export function MermasStockPage() {
         <div className={styles.ruleCard}>
           <span className={styles.ruleCardTitle}>Stickers defectuosos</span>
           <span className={styles.ruleCardText}>
-            Vendible a precio fijo <strong>Bs 1</strong>; no vendible se registra como pérdida/baja.
+            Resolución <strong>Precio Bs 1</strong> si es vendible; si no, se registra como{' '}
+            <code>PERDIDA</code> o <code>BAJA_VENDIDO</code>.
           </span>
         </div>
         <div className={styles.ruleCard}>
           <span className={styles.ruleCardTitle}>Pines y llaveros</span>
           <span className={styles.ruleCardText}>
-            Vendible con descuento máximo de hasta <strong>80%</strong>.
+            Resolución <strong>Descuento</strong> con un máximo permitido de hasta{' '}
+            <strong>80%</strong>.
           </span>
         </div>
         <div className={styles.ruleCard}>
@@ -179,7 +196,9 @@ export function MermasStockPage() {
               >
                 <option value="">Todas</option>
                 <option value="PERDIDA">Pérdida</option>
-                <option value="VENDIBLE">Vendible</option>
+                <option value="PRECIO_BS1">Precio Bs 1</option>
+                <option value="DESCUENTO">Descuento</option>
+                <option value="BAJA_VENDIDO">Baja vendido</option>
               </select>
             </div>
 

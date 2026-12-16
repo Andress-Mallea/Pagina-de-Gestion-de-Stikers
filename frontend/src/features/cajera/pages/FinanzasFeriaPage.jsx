@@ -24,6 +24,7 @@ import {
   fetchLiquidacionFeria,
   fetchTiposGasto,
   getTipoGastoLabel,
+  getGastoFecha,
 } from '../api/cajeraApi';
 import { CierreCajaModal } from '../components/CierreCajaModal';
 import { GastoFormModal } from '../components/GastoFormModal';
@@ -170,7 +171,15 @@ export function FinanzasFeriaPage() {
         key: 'fecha',
         label: 'Fecha',
         sortable: true,
-        render: (r) => formatDateTime(r.fecha || r.creado_en),
+        render: (r) => {
+          const rawDate = getGastoFecha(r);
+          if (!rawDate) return '—';
+          // Si el backend devuelve solo fecha (YYYY-MM-DD), formatea sin hora para evitar desfase UTC
+          if (typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawDate.trim())) {
+            return formatDate(rawDate);
+          }
+          return formatDateTime(rawDate);
+        },
       },
       {
         key: 'monto',

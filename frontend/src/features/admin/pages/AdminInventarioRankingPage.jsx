@@ -226,22 +226,6 @@ export function AdminInventarioRankingPage() {
               </select>
             </div>
 
-            <div className={styles.filterField}>
-              <label className={styles.filterLabel} htmlFor="adm-inv-seg">
-                Rotación
-              </label>
-              <select
-                id="adm-inv-seg"
-                className={styles.filterControl}
-                value={table.filters.segmento}
-                onChange={(e) => table.setFilter('segmento', e.target.value)}
-              >
-                <option value="">Todos los grupos</option>
-                <option value="MAS_VENDIDOS">Más vendidos</option>
-                <option value="MOVIMIENTO_MEDIO">Movimiento medio</option>
-                <option value="SIN_MOVIMIENTO">Sin movimiento</option>
-              </select>
-            </div>
 
             <label className={styles.checkboxFilter} htmlFor="adm-inv-alerta">
               <input

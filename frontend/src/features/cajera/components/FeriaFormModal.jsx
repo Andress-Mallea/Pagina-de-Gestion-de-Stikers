@@ -5,7 +5,15 @@ import { applyApiFormError } from '../../../shared/utils/formErrors';
 import { createFeria } from '../api/cajeraApi';
 import styles from '../styles/Cajera.module.css';
 
-const KNOWN_FIELDS = ['nombre', 'ciudad', 'fecha_inicio', 'fecha_fin', 'ubicacion', 'notas'];
+const KNOWN_FIELDS = [
+  'nombre',
+  'ciudad',
+  'fecha_inicio',
+  'fecha_fin',
+  'cierre_dia_1',
+  'ubicacion',
+  'notas',
+];
 
 function todayIsoDate() {
   const now = new Date();
@@ -17,13 +25,17 @@ export function FeriaFormModal({ open, onClose }) {
   const queryClient = useQueryClient();
   const { notify } = useToast();
 
-  const [values, setValues] = useState({
-    nombre: '',
-    ciudad: 'Santa Cruz de la Sierra',
-    fecha_inicio: todayIsoDate(),
-    fecha_fin: todayIsoDate(),
-    ubicacion: '',
-    notas: '',
+  const [values, setValues] = useState(() => {
+    const today = todayIsoDate();
+    return {
+      nombre: '',
+      ciudad: 'Santa Cruz de la Sierra',
+      fecha_inicio: today,
+      fecha_fin: today,
+      cierre_dia_1: `${today}T20:00`,
+      ubicacion: '',
+      notas: '',
+    };
   });
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState(null);
@@ -36,6 +48,7 @@ export function FeriaFormModal({ open, onClose }) {
       ciudad: 'Santa Cruz de la Sierra',
       fecha_inicio: today,
       fecha_fin: today,
+      cierre_dia_1: `${today}T20:00`,
       ubicacion: '',
       notas: '',
     });
@@ -63,7 +76,18 @@ export function FeriaFormModal({ open, onClose }) {
 
   function handleChange(event) {
     const { name, value } = event.target;
-    setValues((prev) => ({ ...prev, [name]: value }));
+    setValues((prev) => {
+      const next = { ...prev, [name]: value };
+      // Si cambia fecha_inicio y cierre_dia_1 seguía apuntando a la fecha anterior, se sincroniza manteniendo la hora
+      if (name === 'fecha_inicio' && value) {
+        const prevDatePart = prev.cierre_dia_1.slice(0, 10);
+        const timePart = prev.cierre_dia_1.slice(11) || '20:00';
+        if (!prev.cierre_dia_1 || prevDatePart === prev.fecha_inicio) {
+          next.cierre_dia_1 = `${value}T${timePart}`;
+        }
+      }
+      return next;
+    });
     if (fieldErrors[name]) {
       setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
     }
@@ -86,6 +110,11 @@ export function FeriaFormModal({ open, onClose }) {
       errors.fecha_fin = 'Indica la fecha de cierre.';
     } else if (values.fecha_inicio && values.fecha_fin < values.fecha_inicio) {
       errors.fecha_fin = 'La fecha de cierre no puede ser anterior al inicio.';
+    }
+    if (!values.cierre_dia_1) {
+      errors.cierre_dia_1 = 'Indica la fecha y hora de cierre del día 1.';
+    } else if (values.fecha_inicio && values.cierre_dia_1.slice(0, 10) < values.fecha_inicio) {
+      errors.cierre_dia_1 = 'El cierre del día 1 no puede ser anterior a la fecha de inicio.';
     }
 
     if (Object.keys(errors).length > 0) {
@@ -143,7 +172,11 @@ export function FeriaFormModal({ open, onClose }) {
             )}
           </FormField>
 
-          <FormField id="fer-ubicacion" label="Recinto / Stand (opcional)" error={fieldErrors.ubicacion}>
+          <FormField
+            id="fer-ubicacion"
+            label="Recinto / Stand (opcional)"
+            error={fieldErrors.ubicacion}
+          >
             {(props) => (
               <input
                 {...props}
@@ -183,6 +216,24 @@ export function FeriaFormModal({ open, onClose }) {
             )}
           </FormField>
         </FormGrid>
+
+        <FormField
+          id="fer-cierre-dia-1"
+          label="Cierre del día 1 (fecha y hora)"
+          required
+          hint="Se prellena con la fecha de inicio a las 20:00; ajústalo si el primer día cierra a otra hora."
+          error={fieldErrors.cierre_dia_1}
+        >
+          {(props) => (
+            <input
+              {...props}
+              name="cierre_dia_1"
+              type="datetime-local"
+              value={values.cierre_dia_1}
+              onChange={handleChange}
+            />
+          )}
+        </FormField>
 
         <FormField id="fer-notas" label="Notas (opcional)" error={fieldErrors.notas}>
           {(props) => (

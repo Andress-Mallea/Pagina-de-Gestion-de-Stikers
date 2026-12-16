@@ -50,7 +50,17 @@ export function getTipoGastoLabel(row, tiposById = new Map()) {
     (id !== null && id !== undefined ? `Rubro #${id}` : '—')
   );
 }
-
+export function getGastoFecha(row) {
+  return (
+    row?.fecha_gasto ??
+    row?.registrado_en ??
+    row?.fecha_registro ??
+    row?.fecha ??
+    row?.creado_en ??
+    row?.created_at ??
+    null
+  );
+}
 export function getResponsableLabel(row) {
   const obj =
     (row?.cajero && typeof row.cajero === 'object' ? row.cajero : null) ||
@@ -119,12 +129,38 @@ export async function fetchFeriasLookup(
   return normalizePage(data, page_size);
 }
 
-export async function createFeria({ nombre, ciudad, fecha_inicio, fecha_fin, ubicacion, notas }) {
+function toIso8601WithOffset(localDateTime) {
+  if (!localDateTime) return '';
+  if (/(Z|[+-]\d{2}:\d{2})$/i.test(localDateTime)) {
+    return localDateTime;
+  }
+  const normalized = localDateTime.length === 16 ? `${localDateTime}:00` : localDateTime;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return normalized;
+
+  const offsetMin = -date.getTimezoneOffset();
+  const sign = offsetMin >= 0 ? '+' : '-';
+  const absMin = Math.abs(offsetMin);
+  const hh = String(Math.floor(absMin / 60)).padStart(2, '0');
+  const mm = String(absMin % 60).padStart(2, '0');
+  return `${normalized}${sign}${hh}:${mm}`;
+}
+
+export async function createFeria({
+  nombre,
+  ciudad,
+  fecha_inicio,
+  fecha_fin,
+  cierre_dia_1,
+  ubicacion,
+  notas,
+}) {
   return flaskApi.post('/api/ferias', {
     nombre: nombre.trim(),
     ciudad: ciudad.trim(),
     fecha_inicio,
     fecha_fin,
+    cierre_dia_1: toIso8601WithOffset(cierre_dia_1),
     ...(ubicacion?.trim() ? { ubicacion: ubicacion.trim() } : {}),
     ...(notas?.trim() ? { notas: notas.trim() } : {}),
   });
