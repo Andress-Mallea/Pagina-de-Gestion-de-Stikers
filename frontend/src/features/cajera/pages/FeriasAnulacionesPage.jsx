@@ -512,7 +512,7 @@ export function FeriasAnulacionesPage() {
           ) : !selectedFeriaId ? (
             <EmptyState
               title="No hay ninguna feria en curso"
-              description="Inicia una feria desde 'Ferias y Estados' para consultar sus ventas activas y procesar anulaciones o cambios (RN-04)."
+              description="Inicia una feria desde 'Ferias y Estados' para consultar sus ventas activas y procesar anulaciones o cambios."
             />
           ) : (
             <DataTable
@@ -582,7 +582,7 @@ export function FeriasAnulacionesPage() {
         title={transitionTarget ? `${transitionTarget.label} · ${transitionTarget.feria.nombre}` : ''}
         message={
           transitionTarget
-            ? `¿Confirmas pasar esta feria al estado ${transitionTarget.nextEstado.replaceAll('_', ' ')}? Las transiciones de feria son secuenciales (RN-03).`
+            ? `¿Confirmas pasar esta feria al estado ${transitionTarget.nextEstado.replaceAll('_', ' ')}? Las transiciones de feria son secuenciales.`
             : ''
         }
         confirmLabel="Confirmar transición"

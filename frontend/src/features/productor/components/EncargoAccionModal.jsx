@@ -11,7 +11,7 @@ const ACTION_CONFIG = {
     buttonLabel: 'Confirmar aceptación',
     variant: 'primary',
     description:
-      'Si el encargo está asociado a un diseño base, al aceptarlo se reservará stock automáticamente (RN-12).',
+      'Si el encargo está asociado a un diseño base, al aceptarlo se reservará stock automáticamente.',
   },
   RECHAZADO: {
     title: 'Rechazar encargo',

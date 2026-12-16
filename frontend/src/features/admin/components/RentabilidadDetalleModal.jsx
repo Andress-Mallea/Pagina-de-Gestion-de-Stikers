@@ -58,8 +58,8 @@ export function RentabilidadDetalleModal({ feria, onClose }) {
                 tone={recomendada ? 'success' : 'danger'}
                 label={
                   recomendada
-                    ? 'Recomendada volver (margen > +20% · RN-09)'
-                    : 'No recomendada (< +20% · RN-09)'
+                    ? 'Recomendada volver (margen > +20%)'
+                    : 'No recomendada (< +20%)'
                 }
               />
             )}

@@ -273,7 +273,7 @@ export function DisenoFormModal({ open, onClose, diseno = null, categorias = [] 
 
           <FormField
             id="dis-tipo"
-            label="Clasificación (RN-07)"
+            label="Clasificación"
             required
             hint="REGULAR: mín. 6 / máx. lote 9 · FAVORITO: mín. 9 / máx. lote 30."
             error={fieldErrors.tipo}

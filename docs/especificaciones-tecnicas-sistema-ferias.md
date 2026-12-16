@@ -4,24 +4,24 @@
 
 ```mermaid
 flowchart LR
-    subgraph Cliente["Navegador (React SPA)"]
-        UI[React Router + Vistas por Rol]
+    subgraph Cliente["Navegador (React 19 SPA)"]
+        UI["stickers.chickenkiller.com (all)<br/>admin.stickers.chickenkiller.com (admin)"]
     end
 
-    subgraph Proxy["Nginx Reverse Proxy (HTTPS)"]
-        NGX["/api/* y /media/* routing"]
+    subgraph Proxy["Nginx 1.27 Reverse Proxy (HTTPS :443)"]
+        NGX["Enrutamiento por subdominio + TLS<br/>Prioridad regex: /api/ferias/*/conteos -> Django"]
     end
 
     subgraph Backends["Servicios Backend (Gunicorn)"]
-        DJ["Django API (:8000)<br/>Identidad RS256 · Catálogo + Media · Producción<br/>Inventario · Encargos · Admin 1 & Usuarios"]
+        DJ["Django API (:8000)<br/>Identidad RS256 · Catálogo + Media · Producción<br/>Inventario · Conteos · Encargos · Admin 1 & Usuarios"]
         FL["Flask API (:5000)<br/>Ferias · POS · Anulaciones · Finanzas<br/>Comprobantes · Admin 2 & 3 (Reservas: 410)"]
     end
 
-    subgraph Storage["Almacenamiento"]
-        MEDIA[("Volumen compartido<br/>backend-django/media")]
+    subgraph Storage["Almacenamiento (Volumen Docker)"]
+        MEDIA[("Volumen: django_media<br/>Django: /app/media · Nginx: /var/www/media:ro")]
     end
 
-    subgraph DB["PostgreSQL 16"]
+    subgraph DB["PostgreSQL 16 (red backend_net interna)"]
         CORE[("Esquema core<br/>(escritura: Django)")]
         OPS[("Esquema ops<br/>(escritura: Flask)")]
     end
@@ -29,9 +29,9 @@ flowchart LR
     OAUTH["GitHub OAuth / Google OAuth"]
 
     UI -->|HTTPS JSON/Multipart + Bearer JWT RS256| NGX
-    NGX -->|"/api/auth/*, /api/catalogo/*, /api/categorias/*,<br/>/api/disenos/*, /api/pedidos-proveedor/*, /api/lotes-impresion/*,<br/>/api/inventario/*, /api/mermas/*, /api/(mis-)?encargos/*,<br/>/api/admin/(inventario-ranking|usuarios|roles)"| DJ
-    NGX -->|"/api/ferias/*, /api/ventas/*, /api/tipos-gasto,<br/>/api/mis-comprobantes*, /api/admin/(rentabilidad-ferias|auditoria-*)"| FL
-    NGX -->|"/media/* (archivos estáticos en producción)"| MEDIA
+    NGX -->|"backend.stickers.* + /api/ferias/*/conteos"| DJ
+    NGX -->|"servicios.stickers.*"| FL
+    NGX -->|"/media/* (archivos estáticos directos)"| MEDIA
 
     DJ <-->|Authorization Code OAuth| OAUTH
     DJ -->|Escritura imágenes validadas con Pillow| MEDIA
@@ -62,7 +62,7 @@ flowchart LR
 ### Servicio de archivos multimedia (`/media/`)
 
 * **Desarrollo (`DJANGO_DEBUG=true`):** Django sirve `/media/` directamente desde `MEDIA_ROOT` (`backend-django/media`, montado como volumen persistente en `docker-compose.yml`).
-* **Producción (`DJANGO_DEBUG=false`):** Nginx sirve `/media/*` de forma directa desde el volumen compartido de `backend-django/media` sin pasar por Gunicorn.
+* **Producción (`DJANGO_DEBUG=false`):** Nginx sirve `/media/*` de forma directa, en modo solo lectura, desde el volumen Docker `django_media` (compartido con Django, que escribe en `/app/media`) sin pasar por Gunicorn.
 
 ---
 
@@ -162,7 +162,7 @@ sequenceDiagram
     GG-->>U: 302 Redirect a /api/auth/oauth/google/callback?code&state
     U->>DJ: GET callback?code&state
     DJ->>DJ: Validar state JWT (anti-CSRF)
-    DJ->>GG: POST [oauth2.googleapis.com/token](https://oauth2.googleapis.com/token) + GET openidconnect/v1/userinfo
+    DJ->>GG: POST oauth2.googleapis.com/token + GET openidconnect/v1/userinfo
     DJ->>DB: Verificar email_verified, buscar/vincular identidad en core.usuarios
     DJ-->>U: 302 Redirect a FRONTEND_URL/auth/callback?code=<exchange_code_60s>
     U->>DJ: POST /api/auth/oauth/exchange {code}
@@ -198,7 +198,7 @@ sequenceDiagram
 | `GET /api/auth/oauth/{github\|google}/callback` | Público | Valida proveedor y redirige con `exchange_code` | `302`, `400`, `401` |
 | `POST /api/auth/oauth/exchange` | Público | Canjea `exchange_code` de un solo uso por tokens | `200`, `400`, `401` |
 | `POST /api/auth/refresh` | Cookie HttpOnly | Renueva `access_token` validando `token_version` | `200`, `401` |
-| `POST /api/auth/logout` | Autenticado | Incrementa `token_version` y borra cookie `refresh_token` | `204`, `401` |
+| `POST /api/auth/logout` | Autenticado | Incrementa `token_version` y borra cookie `refresh_token` (respuesta sin cuerpo) | `204`, `401` |
 | `GET /api/auth/me` | Autenticado | Perfil actual, rol y lista de permisos | `200`, `401` |
 | `GET /api/catalogo/` | Público | Catálogo paginado con `imagen_url` (`RN-14`: oculta stock interno) | `200`, `400` |
 | `GET /api/categorias/` | Público | Lista las 7 categorías con precio actual | `200` |
@@ -246,3 +246,90 @@ sequenceDiagram
 | `PATCH /api/reservas/{id}/entregar` y `/cancelar` | Retirado (`RN-10`) | Funcionalidad retirada por decisión de negocio (`E2`) | `410` (`FUNCIONALIDAD_RETIRADA`) |
 | `GET /api/mis-reservas` y `/api/mis-reservas/{id}` | Retirado (`RN-10`) | Funcionalidad retirada por decisión de negocio (`E2`) | `410` (`FUNCIONALIDAD_RETIRADA`) |
 | `GET /api/ferias/disponibles` | Retirado (`RN-10`) | Selector de ferias para reservas retirado (`E2`) | `410` (`FUNCIONALIDAD_RETIRADA`) |
+
+### 4.3 Contratos resumidos de entrada y salida (flujos principales)
+
+| Flujo / Endpoint | Entrada esperada (Body / Multipart) | Salida exitosa (JSON / Estado) |
+|---|---|---|
+| `POST /api/auth/login` | `{"email": "str", "password": "str"}` | `200` · `{"usuario": {"id", "email", "nombre", "rol", "permisos": []}, "access_token": "jwt"}` + cookie `refresh_token` (`HttpOnly; Secure; SameSite=None`) |
+| `POST /api/auth/oauth/exchange` | `{"code": "exchange_code_60s"}` | `200` · Mismo contrato que `/login` + cookie `refresh_token` (código de un solo uso vía `jti`) |
+| `POST /api/auth/logout` | *(Sin body; requiere Bearer JWT)* | `204 No Content` **sin cuerpo** (`HttpResponse(status=204)`) + limpieza de cookie `refresh_token` |
+| `POST /api/disenos/` | `multipart/form-data`: `titulo`, `categoria_id`, `tipo_popularidad`, `stock_minimo`, `imagen` (`JPEG/PNG/WEBP ≤ 5 MB`) | `201` · `{"id", "titulo", "autor_id", "categoria_id", "stock_actual", "imagen_url", "activo"}` |
+| `POST /api/encargos/` | `{"tipo_encargo": "NUEVO\|EXISTENTE", "diseno_id": "int\|null", "cantidad": "int>=1", "descripcion": "str", "etiqueta_contenido": "APTO\|NSFW\|..."}` | `201` · `{"id", "cliente_id", "tipo_encargo", "cantidad", "estado": "SOLICITADO", "diseno_id", "diseno_titulo", "diseno_imagen_url"}` |
+| `POST /api/ferias/{id}/ventas` | `{"monto_recibido": "decimal", "optimizar_promo": "bool", "items": [{"categoria_id", "cantidad", "sticker_regalo_id?"}]}` | `201` · `{"id", "codigo_comprobante", "subtotal", "descuento_promo", "total", "monto_recibido", "vuelto", "estado": "ACTIVA", "items": []}` |
+| `POST /api/ferias/{id}/liquidar` | `{"bono_comida_especial": "decimal opcional"}` | `200` · `{"total_ventas", "base_ingresos", "total_gastos", "ganancia_neta", "asignacion_por_hermano", "fondo_comun", "porcentaje_margen", "recomendada_volver"}` |
+
+---
+
+## 5. Diagrama de despliegue en producción (AWS EC2 + Docker Compose)
+
+```mermaid
+flowchart TB
+    User["Navegador / Celular<br/>(HTTPS :443 / HTTP :80)"]
+    OAuth["Proveedores OAuth<br/>GitHub & Google"]
+
+    subgraph EC2["AWS EC2 Ubuntu (Docker Compose Producción)"]
+        subgraph ProxyNet["Red: proxy_net (bridge)"]
+            Nginx["Nginx 1.27 Reverse Proxy + TLS<br/>:80 (301 + ACME) / :443 (HTTPS)<br/>stickers.chickenkiller.com<br/>admin.stickers.chickenkiller.com<br/>backend.stickers.chickenkiller.com<br/>servicios.stickers.chickenkiller.com"]
+            FE["frontend (React 19 build estático)<br/>Nginx interno :80<br/>Modo: all"]
+            FEAdmin["frontend-admin (React 19 build estático)<br/>Nginx interno :80<br/>Modo: admin"]
+        end
+
+        subgraph Shared["Contenedores Backend (proxy_net + backend_net)"]
+            Django["backend-django (Gunicorn :8000)<br/>Auth RS256, OAuth, Catálogo,<br/>Media, Conteos, Encargos"]
+            Flask["backend-flask (Gunicorn :5000)<br/>Ferias, POS, Finanzas, Auditoría<br/>Solo clave pública RS256"]
+        end
+
+        subgraph BackendNet["Red: backend_net (internal: true, sin salida pública)"]
+            PG[("PostgreSQL 16<br/>:5432 interno<br/>Esquemas: core & ops<br/>100 000+ filas/tabla")]
+        end
+
+        Certbot["Certbot (perfil certbot)<br/>Webroot ACME"]
+        VolCerts[("Volumen: certbot_conf<br/>& certbot_www")]
+        VolMedia[("Volumen: django_media<br/>/media/")]
+        VolPG[("Volumen: pgdata")]
+        Secrets["Bind mount :ro<br/>jwt_private.pem (solo Django)<br/>jwt_public.pem (Django y Flask)"]
+    end
+
+    User -->|HTTPS 4 Subdominios| Nginx
+    Nginx -->|stickers.*| FE
+    Nginx -->|admin.stickers.*| FEAdmin
+    Nginx -->|backend.stickers.* y /conteos| Django
+    Nginx -->|servicios.stickers.*| Flask
+    Nginx -->|/media/| VolMedia
+    Nginx -.->|TLS + ACME| VolCerts
+    Certbot -.-> VolCerts
+
+    Django <-->|OAuth 2.0 HTTPS| OAuth
+    Flask -->|API interna + INTERNAL_API_SECRET| Django
+    Django -->|TCP :5432| PG
+    Flask -->|TCP :5432| PG
+    Django --> VolMedia
+    Django -.-> Secrets
+    Flask -.-> Secrets
+    PG --- VolPG
+```
+
+### Direcciones de producción y configuración operativa
+
+| Servicio | URL pública HTTPS | Contenedor / Puerto interno |
+|---|---|---|
+| Frontend general (`VITE_APP_MODE=all`) | `https://stickers.chickenkiller.com` | `stickers_frontend:80` |
+| Panel de administración (`VITE_APP_MODE=admin`) | `https://admin.stickers.chickenkiller.com` | `stickers_frontend_admin:80` |
+| API Django (`core` + Auth RS256 + Media) | `https://backend.stickers.chickenkiller.com` | `stickers_django:8000` |
+| API Flask (`ops` + POS + Finanzas + Auditoría) | `https://servicios.stickers.chickenkiller.com` | `stickers_flask:5000` |
+
+* **Aislamiento de red:** únicamente Nginx publica los puertos `80` y `443`. PostgreSQL (`:5432`) vive en `backend_net` (`internal: true`), sin puertos publicados ni salida directa a internet.
+* **Proxy, CORS y cookies entre subdominios:** Nginx reenvía `Host`, `X-Real-IP`, `X-Forwarded-For` y `X-Forwarded-Proto`; Django activa `SECURE_PROXY_SSL_HEADER` y Flask aplica `ProxyFix`. La cookie `refresh_token` usa `HttpOnly`, `Secure` y `SameSite=None` para renovaciones válidas entre `stickers.*`, `admin.stickers.*` y `backend.stickers.*`, con `CORS_ALLOWED_ORIGINS` estricto por subdominio.
+* **Ajuste de recursos en EC2:** Gunicorn opera con `GUNICORN_WORKERS=1` y `GUNICORN_THREADS=2` en instancias de ~1 GB de RAM, respaldado por archivo swap y volumen EBS ampliado a 16 GiB para el sembrado masivo.
+
+### Comandos oficiales de producción
+
+```bash
+# 1. Construir y levantar todos los servicios en producción
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+
+# 2. Poblar la base con el benchmark reproducible de 100 000+ registros por tabla
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec backend-django \
+  python /app/scripts/seed_100k.py --truncate
+```

@@ -129,7 +129,7 @@ export function AnularVentaModal({ venta, onClose }) {
             )}
           </FormField>
 
-          <FormField id="an-motivo" label="Motivo (RN-04)" required error={fieldErrors.motivo}>
+          <FormField id="an-motivo" label="Motivo" required error={fieldErrors.motivo}>
             {(props) => (
               <select {...props} name="motivo" value={values.motivo} onChange={handleChange}>
                 <option value="ARREPENTIMIENTO">Arrepentimiento del cliente</option>

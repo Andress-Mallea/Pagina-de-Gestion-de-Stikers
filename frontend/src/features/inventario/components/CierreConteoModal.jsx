@@ -152,7 +152,7 @@ export function CierreConteoModal({ conteo, feriaId, onClose }) {
             id="cierre-final"
             label="Cantidad final contada"
             required
-            hint={`No puede superar ${formatNumber(maximoPermitido)} unidades (RN-13).`}
+            hint={`No puede superar ${formatNumber(maximoPermitido)} unidades.`}
             error={fieldErrors.cantidad_final}
           >
             {(props) => (

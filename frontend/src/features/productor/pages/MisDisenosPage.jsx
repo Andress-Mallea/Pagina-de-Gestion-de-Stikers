@@ -319,7 +319,7 @@ export function MisDisenosPage({ scopePrefix = 'productor' }) {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title={`Dar de baja diseño #${deleteTarget?.id}`}
-        message={`¿Confirmas la baja lógica de "${deleteTarget?.titulo}"? Si el diseño pertenece a otro autor sin consentimiento activo, el servidor bloqueará la operación (RN-01).`}
+        message={`¿Confirmas la baja lógica de "${deleteTarget?.titulo}"? Si el diseño pertenece a otro autor sin consentimiento activo, el servidor bloqueará la operación.`}
         confirmLabel="Sí, dar de baja"
         loading={deleteMutation.isPending}
         errorMessage={deleteError}

@@ -110,7 +110,7 @@ export function PedidoProveedorModal({ open, onClose, categorias = [] }) {
   return (
     <Modal
       open={open}
-      title="Nuevo pedido a proveedor (RN-02)"
+      title="Nuevo pedido a proveedor"
       preventClose={mutation.isPending}
       onClose={onClose}
       footer={

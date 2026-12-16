@@ -111,7 +111,7 @@ export function MermaFormModal({ open, onClose, categoriasById }) {
   return (
     <Modal
       open={open}
-      title="Registrar merma o producto defectuoso (RN-11)"
+      title="Registrar merma o producto defectuoso"
       preventClose={mutation.isPending}
       onClose={onClose}
       footer={
@@ -198,7 +198,7 @@ export function MermaFormModal({ open, onClose, categoriasById }) {
 
           <FormField
             id="mer-resolucion"
-            label="Resolución (RN-11)"
+            label="Resolución"
             required
             error={fieldErrors.tipo_resolucion}
           >

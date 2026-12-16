@@ -31,7 +31,7 @@ export function LiquidarFeriaModal({ open, onClose, feria, cierreCajaMonto = nul
       queryClient.invalidateQueries({ queryKey: ['cajera', 'ferias'] });
       queryClient.invalidateQueries({ queryKey: ['cajera', 'ferias-lookup'] });
       queryClient.invalidateQueries({ queryKey: ['admin'] });
-      notify('Feria liquidada correctamente (RN-08 y RN-09 calculados en servidor).', 'success');
+      notify('Feria liquidada correctamente.', 'success');
       onClose();
     },
     onError: (err) => {

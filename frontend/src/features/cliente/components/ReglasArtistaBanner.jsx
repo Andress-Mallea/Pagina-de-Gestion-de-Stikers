@@ -12,12 +12,12 @@ export function ReglasArtistaBanner() {
           temáticos; calculado automáticamente en caja).
         </li>
         <li>
-          <strong>Encargos (RN-12):</strong> puedes encargar una pieza del catálogo existente o
+          <strong>Encargos:</strong> puedes encargar una pieza del catálogo existente o
           solicitar un diseño nuevo personalizado. No se aceptan solicitudes con contenido NSFW,
           impúdico o violento.
         </li>
         <li>
-          <strong>Cambios y devoluciones (RN-04):</strong> solo se procesan presentando tu
+          <strong>Cambios y devoluciones:</strong> solo se procesan presentando tu
           comprobante mientras la feria sigue en curso.
         </li>
       </ul>

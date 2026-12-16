@@ -27,11 +27,7 @@ const KNOWN_FIELDS = [
 
 const ETIQUETAS_CONTENIDO = [
   { value: 'APTO', label: 'Apto para todo público' },
-  { value: 'FANART', label: 'Fanart / cultura pop' },
-  { value: 'ORIGINAL', label: 'Personaje original' },
-  { value: 'NSFW', label: 'NSFW (restringido por RN-12)' },
-  { value: 'IMPUDICO', label: 'Impúdico (restringido por RN-12)' },
-  { value: 'VIOLENTO', label: 'Violento (restringido por RN-12)' },
+  { value: 'NSFW', label: 'NSFW ' },
 ];
 
 const ETIQUETAS_PROHIBIDAS = new Set(['NSFW', 'IMPUDICO', 'VIOLENTO']);

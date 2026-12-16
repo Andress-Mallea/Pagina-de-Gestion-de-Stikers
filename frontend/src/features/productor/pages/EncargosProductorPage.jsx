@@ -224,7 +224,7 @@ export function EncargosProductorPage() {
       <ConfirmDialog
         open={Boolean(cancelTarget)}
         title={`Cancelar encargo #${cancelTarget?.id}`}
-        message="Al cancelar un encargo aceptado, el stock reservado vuelve automáticamente a disponible (RN-12). ¿Deseas continuar?"
+        message="Al cancelar un encargo aceptado, el stock reservado vuelve automáticamente a disponible. ¿Deseas continuar?"
         confirmLabel="Sí, cancelar encargo"
         loading={cancelMutation.isPending}
         errorMessage={cancelError}
