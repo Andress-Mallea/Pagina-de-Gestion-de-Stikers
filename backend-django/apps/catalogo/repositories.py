@@ -83,6 +83,7 @@ class CatalogoRepository:
         stock_actual: int,
         stock_minimo: int,
         es_pieza_clave: bool,
+        imagen=None,
     ) -> Diseno:
         diseno = Diseno.objects.create(
             titulo=titulo,
@@ -92,6 +93,7 @@ class CatalogoRepository:
             stock_actual=stock_actual,
             stock_minimo=stock_minimo,
             es_pieza_clave=es_pieza_clave,
+            imagen=imagen,
             activo=True,
         )
         return self.get_diseno_by_id(diseno.id)

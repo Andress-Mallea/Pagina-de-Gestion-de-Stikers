@@ -2,14 +2,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from app.extensions import db
-from app.models import Feria, Reserva, Venta, VentaItem
-from app.routes import reservas as reservas_routes
-from app.services.reserva_service import ReservaService
-
-
-class StubInventoryClient:
-    def apply_stock_movement(self, operacion: str, diseno_id: int, cantidad: int) -> dict:
-        return {"diseno_id": diseno_id, "operacion": operacion, "cantidad": cantidad}
+from app.models import Feria, Venta, VentaItem
 
 
 def _seed_feria_y_ventas() -> tuple[int, int, int]:
@@ -114,13 +107,12 @@ def test_rn14_bloquea_acceso_a_comprobantes_ajenos_y_costos(
     assert detalle_cerrada.status_code == 200
     assert detalle_cerrada.get_json()["puede_devolver"] is False
 
-    # Cliente bloqueado con 403 en todas las rutas internas de costos, gastos, ventas y reservas del negocio
+    # Cliente bloqueado con 403 en todas las rutas internas de costos, gastos, ventas y liquidación
     rutas_internas = [
         "/api/ferias",
         "/api/tipos-gasto",
         f"/api/ferias/{feria_id}/gastos",
         f"/api/ferias/{feria_id}/ventas",
-        f"/api/ferias/{feria_id}/reservas",
         f"/api/ferias/{feria_id}/liquidacion",
     ]
     for ruta in rutas_internas:
@@ -128,49 +120,15 @@ def test_rn14_bloquea_acceso_a_comprobantes_ajenos_y_costos(
         assert resp.status_code == 403, f"Se esperaba 403 en {ruta}, se obtuvo {resp.status_code}"
 
 
-def test_cliente_solo_ve_y_cancela_sus_propias_reservas(
-    app, client, clean_ops_db, make_auth_headers, monkeypatch
-):
-    monkeypatch.setattr(
-        reservas_routes,
-        "get_reserva_service",
-        lambda: ReservaService(inventory_client=StubInventoryClient()),
-    )
+def test_cliente_recibe_410_en_rutas_de_reservas_retiradas(client, make_auth_headers):
     h_cli1 = make_auth_headers(rol="CLIENTE", user_id=20, email="cliente1@negocio.bo")
 
-    with app.app_context():
-        feria = Feria(
-            nombre="Feria Privacidad Reservas",
-            ciudad="Santa Cruz",
-            fecha_inicio=date(2026, 12, 20),
-            fecha_fin=date(2026, 12, 21),
-            cierre_dia_1=datetime(2026, 12, 20, 22, 0, tzinfo=timezone.utc),
-            estado="EN_CURSO",
-        )
-        db.session.add(feria)
-        db.session.flush()
-
-        r1 = Reserva(feria_id=feria.id, cliente_id=20, diseno_id=100, cantidad=1, tipo_pago="PAGADA", estado="ACTIVA")
-        r2 = Reserva(feria_id=feria.id, cliente_id=21, diseno_id=101, cantidad=1, tipo_pago="PAGADA", estado="ACTIVA")
-        db.session.add_all([r1, r2])
-        db.session.commit()
-        r1_id, r2_id = r1.id, r2.id
-
-    # /api/mis-reservas devuelve solo la reserva del cliente autenticado
-    mis = client.get("/api/mis-reservas", headers=h_cli1)
-    assert mis.status_code == 200
-    assert [r["id"] for r in mis.get_json()["items"]] == [r1_id]
-
-    # Ver o cancelar la reserva de otro cliente -> 403 ACCESO_PRIVADO_DENEGADO
-    ver_ajena = client.get(f"/api/mis-reservas/{r2_id}", headers=h_cli1)
-    assert ver_ajena.status_code == 403
-    assert ver_ajena.get_json()["error"]["codigo"] == "ACCESO_PRIVADO_DENEGADO"
-
-    cancelar_ajena = client.patch(f"/api/reservas/{r2_id}/cancelar", headers=h_cli1)
-    assert cancelar_ajena.status_code == 403
-    assert cancelar_ajena.get_json()["error"]["codigo"] == "ACCESO_PRIVADO_DENEGADO"
-
-    # Cancelar su propia reserva -> 200 CANCELADA
-    cancelar_propia = client.patch(f"/api/reservas/{r1_id}/cancelar", headers=h_cli1)
-    assert cancelar_propia.status_code == 200
-    assert cancelar_propia.get_json()["estado"] == "CANCELADA"
+    for method, ruta in (
+        ("GET", "/api/mis-reservas"),
+        ("GET", "/api/mis-reservas/1"),
+        ("PATCH", "/api/reservas/1/cancelar"),
+        ("GET", "/api/ferias/1/reservas"),
+    ):
+        resp = client.open(ruta, method=method, headers=h_cli1)
+        assert resp.status_code == 410
+        assert resp.get_json()["error"]["codigo"] == "FUNCIONALIDAD_RETIRADA"

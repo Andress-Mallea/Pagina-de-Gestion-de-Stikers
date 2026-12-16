@@ -53,6 +53,11 @@ class ConflictError(AppError):
     default_codigo = "CONFLICTO_DE_ESTADO"
 
 
+class GoneError(AppError):
+    status_code = 410
+    default_codigo = "FUNCIONALIDAD_RETIRADA"
+
+
 class BusinessRuleError(AppError):
     status_code = 422
     default_codigo = "REGLA_DE_NEGOCIO_INCUMPLIDA"

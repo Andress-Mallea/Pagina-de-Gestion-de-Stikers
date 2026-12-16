@@ -1,35 +1,98 @@
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Any
 from decimal import Decimal, InvalidOperation
 from common.errors import ValidationError
-
+from django.conf import settings
+from PIL import Image, UnidentifiedImageError
 TIPOS_DEMANDA_VALIDOS = frozenset({"REGULAR", "FAVORITO"})
 
 
-def _parse_int(value, campo: str, minimo: int = 0) -> int:
-    if isinstance(value, bool):
-        raise ValidationError(f"El campo {campo} debe ser un entero.", "CAMPO_INVALIDO", campo)
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError) as exc:
-        raise ValidationError(f"El campo {campo} debe ser un entero.", "CAMPO_INVALIDO", campo) from exc
-    if parsed < minimo:
-        raise ValidationError(f"El campo {campo} debe ser mayor o igual a {minimo}.", "CAMPO_INVALIDO", campo)
-    return parsed
-
-
-def _parse_bool(value, campo: str) -> bool:
+def _parse_bool_flex(value: Any, campo: str, default: Optional[bool] = None) -> Optional[bool]:
+    if value is None or value == "":
+        return default
     if isinstance(value, bool):
         return value
     if isinstance(value, str):
         low = value.strip().lower()
-        if low in ("true", "1", "si"):
+        if low in ("true", "1", "si", "yes"):
             return True
         if low in ("false", "0", "no"):
             return False
     raise ValidationError(f"El campo {campo} debe ser booleano.", "CAMPO_INVALIDO", campo)
 
 
+def _parse_int_flex(value: Any, campo: str, minimo: int = 0) -> int:
+    if value is None or value == "" or isinstance(value, bool):
+        raise ValidationError(f"El campo {campo} debe ser un entero.", "CAMPO_INVALIDO", campo)
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError(f"El campo {campo} debe ser un entero.", "CAMPO_INVALIDO", campo) from exc
+    if parsed < minimo:
+        raise ValidationError(
+            f"El campo {campo} debe ser mayor o igual a {minimo}.",
+            "CAMPO_INVALIDO",
+            campo,
+        )
+    return parsed
+_parse_bool = _parse_bool_flex
+_parse_int = _parse_int_flex
+
+def _validate_imagen_file(uploaded_file: Any, *, required: bool) -> Any:
+    if uploaded_file is None:
+        if required:
+            raise ValidationError(
+                "La imagen del diseño es obligatoria.",
+                "IMAGEN_REQUERIDA",
+                "imagen",
+            )
+        return None
+
+    content_type = (getattr(uploaded_file, "content_type", "") or "").lower()
+    if content_type not in settings.DISENO_IMAGEN_ALLOWED_MIMES:
+        raise ValidationError(
+            "Formato de imagen no permitido. Solo se aceptan JPEG, PNG o WEBP.",
+            "IMAGEN_TIPO_INVALIDO",
+            "imagen",
+        )
+
+    size = getattr(uploaded_file, "size", 0) or 0
+    if size <= 0:
+        raise ValidationError("El archivo de imagen está vacío.", "IMAGEN_VACIA", "imagen")
+    if size > settings.DISENO_IMAGEN_MAX_BYTES:
+        max_mb = settings.DISENO_IMAGEN_MAX_BYTES // (1024 * 1024)
+        raise ValidationError(
+            f"La imagen supera el tamaño máximo permitido de {max_mb} MB.",
+            "IMAGEN_DEMASIADO_GRANDE",
+            "imagen",
+        )
+
+    # Verifica que el binario sea una imagen real y no un archivo renombrado con MIME falso
+    try:
+        uploaded_file.seek(0)
+        with Image.open(uploaded_file) as img:
+            fmt = (img.format or "").upper()
+            img.verify()
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ValidationError(
+            "El archivo enviado no corresponde a una imagen válida.",
+            "IMAGEN_CORRUPTA",
+            "imagen",
+        ) from exc
+    finally:
+        uploaded_file.seek(0)
+
+    if fmt not in settings.DISENO_IMAGEN_ALLOWED_FORMATS:
+        raise ValidationError(
+            "El contenido del archivo no corresponde a JPEG, PNG o WEBP.",
+            "IMAGEN_TIPO_INVALIDO",
+            "imagen",
+        )
+
+    return uploaded_file
+
+def _get_imagen_url(diseno) -> Optional[str]:
+    return diseno.imagen.url if getattr(diseno, "imagen", None) else None
 @dataclass(frozen=True)
 class CreateDisenoDTO:
     titulo: str
@@ -38,29 +101,27 @@ class CreateDisenoDTO:
     stock_actual: int
     stock_minimo: Optional[int]
     es_pieza_clave: bool
+    imagen: Any
 
     @classmethod
-    def from_dict(cls, data: dict) -> "CreateDisenoDTO":
+    def from_request_data(cls, data: dict, files: dict) -> "CreateDisenoDTO":
         titulo = str(data.get("titulo", "")).strip()
         if len(titulo) < 2 or len(titulo) > 150:
             raise ValidationError("El título debe tener entre 2 y 150 caracteres.", "TITULO_INVALIDO", "titulo")
 
-        categoria_id = _parse_int(data.get("categoria_id"), "categoria_id", minimo=1)
-
+        categoria_id = _parse_int_flex(data.get("categoria_id"), "categoria_id", minimo=1)
         tipo_demanda = str(data.get("tipo_demanda", "REGULAR")).strip().upper()
-        if tipo_demanda not in TIPOS_DEMANDA_VALIDOS:
-            raise ValidationError(
-                "tipo_demanda debe ser REGULAR o FAVORITO.",
-                "TIPO_DEMANDA_INVALIDO",
-                "tipo_demanda",
-            )
+        if tipo_demanda not in ("REGULAR", "FAVORITO"):
+            raise ValidationError("tipo_demanda debe ser REGULAR o FAVORITO.", "TIPO_DEMANDA_INVALIDO", "tipo_demanda")
 
-        stock_actual = _parse_int(data.get("stock_actual", 0), "stock_actual", minimo=0)
+        raw_actual = data.get("stock_actual")
+        stock_actual = _parse_int_flex(raw_actual, "stock_actual", minimo=0) if raw_actual not in (None, "") else 0
 
-        raw_min = data.get("stock_minimo")
-        stock_minimo = _parse_int(raw_min, "stock_minimo", minimo=0) if raw_min is not None else None
+        raw_minimo = data.get("stock_minimo")
+        stock_minimo = _parse_int_flex(raw_minimo, "stock_minimo", minimo=0) if raw_minimo not in (None, "") else None
 
-        es_pieza_clave = _parse_bool(data.get("es_pieza_clave", False), "es_pieza_clave")
+        es_pieza_clave = bool(_parse_bool_flex(data.get("es_pieza_clave"), "es_pieza_clave", default=False))
+        imagen = _validate_imagen_file(files.get("imagen"), required=True)
 
         return cls(
             titulo=titulo,
@@ -69,6 +130,7 @@ class CreateDisenoDTO:
             stock_actual=stock_actual,
             stock_minimo=stock_minimo,
             es_pieza_clave=es_pieza_clave,
+            imagen=imagen,
         )
 
 
@@ -80,11 +142,14 @@ class UpdateDisenoDTO:
     stock_minimo: Optional[int] = None
     es_pieza_clave: Optional[bool] = None
     activo: Optional[bool] = None
+    imagen: Any = None
 
     @classmethod
-    def from_dict(cls, data: dict) -> "UpdateDisenoDTO":
-        if not data:
-            raise ValidationError("Debes enviar al menos un campo para actualizar.", "SIN_CAMBIOS")
+    def from_request_data(cls, data: dict, files: dict) -> "UpdateDisenoDTO":
+        campos_posibles = {"titulo", "categoria_id", "tipo_demanda", "stock_minimo", "es_pieza_clave", "activo"}
+        tiene_imagen = "imagen" in files and files.get("imagen") is not None
+        if not tiene_imagen and not any(k in data for k in campos_posibles):
+            raise ValidationError("Debes enviar al menos un campo o imagen para actualizar.", "SIN_CAMBIOS")
 
         titulo = None
         if "titulo" in data:
@@ -92,21 +157,18 @@ class UpdateDisenoDTO:
             if len(titulo) < 2 or len(titulo) > 150:
                 raise ValidationError("El título debe tener entre 2 y 150 caracteres.", "TITULO_INVALIDO", "titulo")
 
-        categoria_id = _parse_int(data["categoria_id"], "categoria_id", minimo=1) if "categoria_id" in data else None
+        categoria_id = _parse_int_flex(data["categoria_id"], "categoria_id", minimo=1) if "categoria_id" in data else None
 
         tipo_demanda = None
         if "tipo_demanda" in data:
             tipo_demanda = str(data["tipo_demanda"]).strip().upper()
-            if tipo_demanda not in TIPOS_DEMANDA_VALIDOS:
-                raise ValidationError(
-                    "tipo_demanda debe ser REGULAR o FAVORITO.",
-                    "TIPO_DEMANDA_INVALIDO",
-                    "tipo_demanda",
-                )
+            if tipo_demanda not in ("REGULAR", "FAVORITO"):
+                raise ValidationError("tipo_demanda debe ser REGULAR o FAVORITO.", "TIPO_DEMANDA_INVALIDO", "tipo_demanda")
 
-        stock_minimo = _parse_int(data["stock_minimo"], "stock_minimo", minimo=0) if "stock_minimo" in data else None
-        es_pieza_clave = _parse_bool(data["es_pieza_clave"], "es_pieza_clave") if "es_pieza_clave" in data else None
-        activo = _parse_bool(data["activo"], "activo") if "activo" in data else None
+        stock_minimo = _parse_int_flex(data["stock_minimo"], "stock_minimo", minimo=0) if "stock_minimo" in data else None
+        es_pieza_clave = _parse_bool_flex(data["es_pieza_clave"], "es_pieza_clave") if "es_pieza_clave" in data else None
+        activo = _parse_bool_flex(data["activo"], "activo") if "activo" in data else None
+        imagen = _validate_imagen_file(files.get("imagen"), required=False)
 
         return cls(
             titulo=titulo,
@@ -115,6 +177,7 @@ class UpdateDisenoDTO:
             stock_minimo=stock_minimo,
             es_pieza_clave=es_pieza_clave,
             activo=activo,
+            imagen=imagen,
         )
 
 
@@ -209,6 +272,7 @@ def serialize_diseno_interno(diseno) -> dict:
         "es_pieza_clave": diseno.es_pieza_clave,
         "activo": diseno.activo,
         "creado_en": diseno.creado_en.isoformat(),
+        "imagen_url": _get_imagen_url(diseno),
     }
 
 
@@ -226,6 +290,7 @@ def serialize_diseno_publico(diseno) -> dict:
         },
         "autor_nombre": diseno.autor.nombre,
         "disponible": (diseno.stock_actual - diseno.stock_reservado) > 0,
+        "imagen_url": _get_imagen_url(diseno),
     }
 
 

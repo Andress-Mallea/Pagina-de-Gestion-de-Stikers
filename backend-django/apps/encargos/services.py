@@ -76,29 +76,50 @@ class EncargoService:
 
     @transaction.atomic
     def create_encargo(self, dto: CreateEncargoDTO, actor: AuthUser) -> dict:
+        # RN-12: filtro de contenido siempre activo
         self._validate_contenido(dto.etiqueta_contenido)
 
         diseno = None
-        if dto.diseno_reservado_id is not None:
-            diseno = self.repo.get_diseno_activo(dto.diseno_reservado_id)
+        if dto.diseno_id is not None:
+            diseno = self.repo.get_diseno_activo_by_id(dto.diseno_id)
             if not diseno:
                 raise NotFoundError(
-                    "El diseño solicitado no existe o está inactivo.",
+                    "El diseño seleccionado no existe o no está activo.",
                     "DISENO_NO_ENCONTRADO",
-                    "diseno_reservado_id",
+                    "diseno_id",
                 )
 
+        if dto.tipo_encargo == Encargo.TipoEncargo.EXISTENTE:
+            if dto.descripcion:
+                descripcion_final = (
+                    f"{dto.descripcion} | Notas: {dto.notas}" if dto.notas else dto.descripcion
+                )
+            else:
+                base = f"Encargo de diseño existente: {diseno.titulo} (x{dto.cantidad})"
+                descripcion_final = f"{base}. Notas: {dto.notas}" if dto.notas else base
+        else:
+            partes = []
+            if dto.titulo:
+                partes.append(f"[{dto.titulo}]")
+            partes.append(dto.descripcion)
+            if dto.notas:
+                partes.append(f"Notas: {dto.notas}")
+            descripcion_final = " ".join(partes)
+
+        # RN-14: cliente_id siempre desde el JWT autenticado
         encargo = self.repo.create_encargo(
             cliente_id=actor.id,
-            descripcion=dto.descripcion,
+            tipo_encargo=dto.tipo_encargo,
+            cantidad=dto.cantidad,
+            descripcion=descripcion_final,
             etiqueta_contenido=dto.etiqueta_contenido,
-            diseno_reservado=diseno,
+            diseno_reservado_id=diseno.id if diseno else None,
         )
         return serialize_encargo(encargo, include_cliente_email=False)
 
     @transaction.atomic
     def resolver_encargo(self, encargo_id: int, dto: ResolverEncargoDTO, actor: AuthUser) -> dict:
-        encargo = self.repo.get_encargo_by_id(encargo_id)
+        encargo = self.repo.get_encargo_for_update(encargo_id)
         if not encargo:
             raise NotFoundError("El encargo solicitado no existe.", "ENCARGO_NO_ENCONTRADO")
 
@@ -114,20 +135,23 @@ class EncargoService:
                 self._validate_contenido(encargo.etiqueta_contenido)
                 if encargo.diseno_reservado_id is not None:
                     diseno = self.repo.get_diseno_for_update(encargo.diseno_reservado_id)
-                    if not diseno:
+                    if not diseno or not diseno.activo:
                         raise NotFoundError(
                             "El diseño asociado ya no está activo.",
                             "DISENO_NO_ENCONTRADO",
-                            "diseno_reservado_id",
+                            "diseno_id",
                         )
                     disponible = diseno.stock_actual - diseno.stock_reservado
-                    if disponible < 1:
+                    if disponible < encargo.cantidad:
                         raise BusinessRuleError(
-                            mensaje="No hay stock disponible para reservar el diseño del encargo.",
+                            mensaje=(
+                                f"Stock disponible insuficiente para reservar {encargo.cantidad} unidad(es) "
+                                f"(disponible: {disponible})."
+                            ),
                             codigo="STOCK_INSUFICIENTE",
-                            campo="diseno_reservado_id",
+                            campo="cantidad",
                         )
-                    diseno.stock_reservado += 1
+                    diseno.stock_reservado += encargo.cantidad
                     self.repo.save_diseno_stock(diseno)
 
         elif dto.estado == Encargo.Estado.ENTREGADO:
@@ -139,9 +163,15 @@ class EncargoService:
                 )
             if encargo.diseno_reservado_id is not None:
                 diseno = self.repo.get_diseno_for_update(encargo.diseno_reservado_id)
-                if diseno and diseno.stock_reservado >= 1 and diseno.stock_actual >= 1:
-                    diseno.stock_reservado -= 1
-                    diseno.stock_actual -= 1
+                if diseno:
+                    if diseno.stock_actual < encargo.cantidad:
+                        raise BusinessRuleError(
+                            mensaje="Stock actual insuficiente para completar la entrega del encargo.",
+                            codigo="STOCK_INSUFICIENTE",
+                            campo="cantidad",
+                        )
+                    diseno.stock_actual -= encargo.cantidad
+                    diseno.stock_reservado = max(diseno.stock_reservado - encargo.cantidad, 0)
                     self.repo.save_diseno_stock(diseno)
 
         encargo.estado = dto.estado
@@ -151,11 +181,11 @@ class EncargoService:
 
     @transaction.atomic
     def cancelar_encargo(self, encargo_id: int, actor: AuthUser) -> dict:
-        encargo = self.repo.get_encargo_by_id(encargo_id)
+        encargo = self.repo.get_encargo_for_update(encargo_id)
         if not encargo:
             raise NotFoundError("El encargo solicitado no existe.", "ENCARGO_NO_ENCONTRADO")
 
-        # RN-14: un CLIENTE solo puede cancelar sus propios encargos
+        # RN-14: el CLIENTE solo puede cancelar sus propios encargos
         if actor.rol == "CLIENTE" and encargo.cliente_id != actor.id:
             raise ForbiddenError(
                 mensaje=RN14_MENSAJE,
@@ -165,16 +195,16 @@ class EncargoService:
 
         if encargo.estado not in (Encargo.Estado.PENDIENTE, Encargo.Estado.ACEPTADO):
             raise ConflictError(
-                mensaje="El encargo ya se encuentra finalizado o cancelado.",
+                mensaje="Solo se pueden cancelar encargos en estado PENDIENTE o ACEPTADO.",
                 codigo="ENCARGO_NO_CANCELABLE",
                 campo="estado",
             )
 
-        # RN-12: al cancelar un encargo aceptado, el stock reservado vuelve a disponible
+        # Si estaba ACEPTADO con diseño vinculado, devuelve encargo.cantidad unidades reservadas
         if encargo.estado == Encargo.Estado.ACEPTADO and encargo.diseno_reservado_id is not None:
             diseno = self.repo.get_diseno_for_update(encargo.diseno_reservado_id)
-            if diseno and diseno.stock_reservado > 0:
-                diseno.stock_reservado -= 1
+            if diseno:
+                diseno.stock_reservado = max(diseno.stock_reservado - encargo.cantidad, 0)
                 self.repo.save_diseno_stock(diseno)
 
         encargo.estado = Encargo.Estado.CANCELADO

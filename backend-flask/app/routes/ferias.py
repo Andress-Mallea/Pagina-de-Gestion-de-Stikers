@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify, request
 
 from app.common.auth import requires_auth
-from app.common.errors import ValidationError
+from app.common.errors import GoneError, ValidationError
 from app.common.pagination import parse_pagination
 from app.dtos.feria_dto import ChangeFeriaEstadoDTO, CreateFeriaDTO, FeriaFilterDTO
 from app.services.feria_service import FeriaService
@@ -52,6 +52,14 @@ def create_feria():
     return jsonify(created), 201
 
 
+@ferias_bp.get("/disponibles")
+def listar_ferias_disponibles_retirado():
+    raise GoneError(
+        mensaje="El selector de ferias para reservas (RN-10) fue retirado del sistema.",
+        codigo="FUNCIONALIDAD_RETIRADA",
+    )
+
+
 @ferias_bp.get("/<int:feria_id>")
 @requires_auth("CAJERA", "GESTOR_INVENTARIO", "PRODUCTOR", "ADMIN")
 def get_feria(feria_id: int):
@@ -64,15 +72,3 @@ def change_feria_estado(feria_id: int):
     dto = ChangeFeriaEstadoDTO.from_dict(_parse_json_body())
     updated = get_feria_service().change_estado(feria_id, dto)
     return jsonify(updated), 200
-@ferias_bp.get("/disponibles")
-@requires_auth("CLIENTE", "GESTOR_INVENTARIO", "CAJERA", "ADMIN")
-def listar_ferias_disponibles():
-    q = (request.args.get("q") or "").strip()
-    pagination = parse_pagination(
-        request.args,
-        allowed_sorts=("fecha_inicio", "id"),
-        default_sort="fecha_inicio",
-        default_order="asc",
-    )
-    resultado = get_feria_service().listar_disponibles_para_reserva(q=q, pagination=pagination)
-    return jsonify(resultado), 200

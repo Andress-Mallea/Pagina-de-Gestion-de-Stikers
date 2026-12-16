@@ -83,3 +83,11 @@ GOOGLE_REDIRECT_URI = os.getenv(
 LOGIN_RATE_LIMIT_MAX = int(os.getenv("LOGIN_RATE_LIMIT_MAX", "5"))
 LOGIN_RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("LOGIN_RATE_LIMIT_WINDOW_SECONDS", "60"))
 COOKIE_SECURE = not DEBUG
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+# Parámetros centralizados para validación de imágenes de diseños
+DISENO_IMAGEN_MAX_BYTES = int(os.getenv("DISENO_IMAGEN_MAX_BYTES", str(5 * 1024 * 1024)))
+DISENO_IMAGEN_ALLOWED_MIMES = frozenset({"image/jpeg", "image/png", "image/webp"})
+DISENO_IMAGEN_ALLOWED_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})

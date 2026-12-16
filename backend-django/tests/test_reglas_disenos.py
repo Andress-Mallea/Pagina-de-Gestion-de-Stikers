@@ -7,7 +7,15 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from apps.catalogo.models import CategoriaProducto, Diseno
 from apps.identidad.models import Rol, Usuario
 from common.auth import issue_access_token
+from io import BytesIO
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
 
+
+def _crear_png_file(nombre: str = "test.png") -> SimpleUploadedFile:
+    buf = BytesIO()
+    Image.new("RGB", (16, 16), color=(80, 140, 220)).save(buf, format="PNG")
+    return SimpleUploadedFile(nombre, buf.getvalue(), content_type="image/png")
 
 @pytest.fixture(scope="module")
 def rsa_keys_disenos():
@@ -44,24 +52,22 @@ def _crear_usuario_y_header(email: str, nombre: str, rol_codigo: str) -> tuple[U
 
 
 @pytest.mark.django_db
-def test_rn01_bloquea_edicion_ajena_sin_consentimiento(client):
+def test_rn01_permite_edicion_con_consentimiento_y_bloquea_al_revocar(client, settings, tmp_path):
     leonardo, h_leo = _crear_usuario_y_header("leonardo@negocio.bo", "Leonardo", Rol.Codigo.PRODUCTOR)
     _andres, h_andres = _crear_usuario_y_header("andres@negocio.bo", "Andres", Rol.Codigo.GESTOR_INVENTARIO)
     _admin, h_admin = _crear_usuario_y_header("admin@negocio.bo", "Admin", Rol.Codigo.ADMIN)
     cat_sticker = CategoriaProducto.objects.get(codigo=CategoriaProducto.Codigo.STICKER_REGULAR)
-
+    settings.MEDIA_ROOT = tmp_path
     creado = client.post(
         "/api/disenos/",
-        data=json.dumps(
-            {
-                "titulo": "Gato Samurái",
-                "categoria_id": cat_sticker.id,
-                "tipo_demanda": "FAVORITO",
-                "stock_actual": 12,
-                "es_pieza_clave": True,
-            }
-        ),
-        content_type="application/json",
+        data={
+            "titulo": "Gato Samurái",
+            "categoria_id": str(cat_sticker.id),
+            "tipo_demanda": "FAVORITO",
+            "stock_actual": "12",
+            "es_pieza_clave": "true",
+            "imagen": _crear_png_file("gato.png"),
+        },
         **h_leo,
     )
     assert creado.status_code == 201
@@ -102,15 +108,19 @@ def test_rn01_bloquea_edicion_ajena_sin_consentimiento(client):
 
 
 @pytest.mark.django_db
-def test_rn01_permite_edicion_con_consentimiento_y_bloquea_al_revocar(client):
-    _leo, h_leo = _crear_usuario_y_header("leo2@negocio.bo", "Leonardo", Rol.Codigo.PRODUCTOR)
+def test_rn01_permite_edicion_con_consentimiento_y_bloquea_al_revocar(client, settings, tmp_path):
+    _leonardo, h_leo = _crear_usuario_y_header("leonardo2@negocio.bo", "Leonardo", Rol.Codigo.PRODUCTOR)
     andres, h_andres = _crear_usuario_y_header("andres2@negocio.bo", "Andres", Rol.Codigo.GESTOR_INVENTARIO)
     cat = CategoriaProducto.objects.get(codigo=CategoriaProducto.Codigo.STICKER_REGULAR)
-
+    settings.MEDIA_ROOT = tmp_path
     creado = client.post(
         "/api/disenos/",
-        data=json.dumps({"titulo": "Zorro Espacial", "categoria_id": cat.id, "stock_actual": 8}),
-        content_type="application/json",
+        data={
+            "titulo": "Zorro Espacial",
+            "categoria_id": str(cat.id),
+            "stock_actual": "8",
+            "imagen": _crear_png_file("zorro.png"),
+        },
         **h_leo,
     )
     diseno_id = creado.json()["id"]

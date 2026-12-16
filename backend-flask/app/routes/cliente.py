@@ -1,31 +1,25 @@
 from flask import Blueprint, g, jsonify, request
 
 from app.common.auth import requires_auth
+from app.common.errors import GoneError
 from app.common.pagination import parse_pagination
-from app.dtos.reserva_dto import ReservaFilterDTO
-from app.routes.reservas import ALLOWED_RESERVA_SORTS, get_reserva_service
 from app.routes.ventas import ALLOWED_VENTA_SORTS, get_venta_service
+
+MENSAJE_RESERVAS_RETIRADAS = (
+    "La funcionalidad de reservas (RN-10) fue retirada del sistema por decisión de negocio."
+)
 
 cliente_bp = Blueprint("cliente", __name__, url_prefix="/api")
 
 
 @cliente_bp.get("/mis-reservas")
-@requires_auth("CLIENTE")
-def list_mis_reservas():
-    filters = ReservaFilterDTO.from_query(request.args)
-    pagination = parse_pagination(
-        request.args,
-        allowed_sorts=ALLOWED_RESERVA_SORTS,
-        default_sort="creado_en",
-        default_order="desc",
-    )
-    return jsonify(get_reserva_service().list_mis_reservas(g.auth_user, filters, pagination)), 200
+def mis_reservas_retiradas():
+    raise GoneError(mensaje=MENSAJE_RESERVAS_RETIRADAS, codigo="FUNCIONALIDAD_RETIRADA")
 
 
 @cliente_bp.get("/mis-reservas/<int:reserva_id>")
-@requires_auth("CLIENTE")
-def get_mi_reserva(reserva_id: int):
-    return jsonify(get_reserva_service().get_mi_reserva(reserva_id, actor=g.auth_user)), 200
+def mi_reserva_detalle_retirada(reserva_id: int):
+    raise GoneError(mensaje=MENSAJE_RESERVAS_RETIRADAS, codigo="FUNCIONALIDAD_RETIRADA")
 
 
 @cliente_bp.get("/mis-comprobantes")

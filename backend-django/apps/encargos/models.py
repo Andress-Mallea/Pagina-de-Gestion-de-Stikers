@@ -1,7 +1,10 @@
 from django.db import models
-
+from django.core.validators import MinValueValidator
 
 class Encargo(models.Model):
+    class TipoEncargo(models.TextChoices):
+        NUEVO = "NUEVO", "Diseño nuevo"
+        EXISTENTE = "EXISTENTE", "Diseño existente"
     class EtiquetaContenido(models.TextChoices):
         APTO = "APTO", "Apto"
         NSFW = "NSFW", "NSFW"
@@ -39,7 +42,15 @@ class Encargo(models.Model):
         related_name="encargos_reservados",
     )
     creado_en = models.DateTimeField(auto_now_add=True)
-
+    tipo_encargo = models.CharField(
+        max_length=20,
+        choices=TipoEncargo.choices,
+        default=TipoEncargo.NUEVO,
+    )
+    cantidad = models.PositiveIntegerField(
+        default=1,
+        validators=[MinValueValidator(1)],
+    )
     class Meta:
         db_table = "encargos"
         indexes = [
