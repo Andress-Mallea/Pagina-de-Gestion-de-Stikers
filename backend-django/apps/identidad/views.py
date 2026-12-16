@@ -26,6 +26,13 @@ def _parse_json_body(request) -> dict:
     return data
 
 
+def _get_client_ip(request) -> str:
+    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if forwarded_for:
+        return forwarded_for.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR", "unknown")
+
+
 def _attach_refresh_cookie(response: JsonResponse, refresh_token: str) -> JsonResponse:
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
@@ -33,7 +40,7 @@ def _attach_refresh_cookie(response: JsonResponse, refresh_token: str) -> JsonRe
         max_age=settings.JWT_REFRESH_TTL_DAYS * 24 * 3600,
         httponly=True,
         secure=settings.COOKIE_SECURE,
-        samesite="Lax",
+        samesite=settings.COOKIE_SAMESITE,
         path="/api/auth",
     )
     return response

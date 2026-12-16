@@ -1,7 +1,7 @@
 from flask import Flask, jsonify
 from sqlalchemy import text
 from werkzeug.exceptions import BadRequest, MethodNotAllowed, NotFound
-
+from werkzeug.middleware.proxy_fix import ProxyFix
 from app.common.errors import AppError, NotFoundError, ValidationError
 from app.config import Config
 from app.extensions import cors, db, limiter, migrate
@@ -14,6 +14,12 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     if config_overrides:
         app.config.update(config_overrides)
 
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    if not app.config.get("DEBUG") and not app.config.get("TESTING"):
+        for key in ("SECRET_KEY", "INTERNAL_API_SECRET", "SQLALCHEMY_DATABASE_URI"):
+            val = str(app.config.get(key) or "")
+            if not val or "dev-" in val or "cambia_" in val:
+                raise RuntimeError(f"Variable crítica de producción inválida o ausente en Flask: {key}")
     db.init_app(app)
     migrate.init_app(app, db)
     cors.init_app(
