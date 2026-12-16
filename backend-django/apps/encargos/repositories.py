@@ -7,39 +7,46 @@ from common.pagination import PaginationParams
 
 
 class EncargoRepository:
-    def get_diseno_activo(self, diseno_id: int) -> Optional[Diseno]:
+    def _base_queryset(self):
+        return Encargo.objects.select_related("cliente", "productor", "diseno_reservado")
+
+    def get_diseno_activo_by_id(self, diseno_id: int) -> Optional[Diseno]:
         return Diseno.objects.filter(id=diseno_id, activo=True).first()
 
     def get_diseno_for_update(self, diseno_id: int) -> Optional[Diseno]:
-        return Diseno.objects.select_for_update().filter(id=diseno_id, activo=True).first()
+        return Diseno.objects.select_for_update().filter(id=diseno_id).first()
 
     def save_diseno_stock(self, diseno: Diseno) -> Diseno:
         diseno.save(update_fields=["stock_actual", "stock_reservado"])
         return diseno
 
     def get_encargo_by_id(self, encargo_id: int) -> Optional[Encargo]:
-        return (
-            Encargo.objects.select_related("cliente", "productor", "diseno_reservado")
-            .filter(id=encargo_id)
-            .first()
-        )
+        return self._base_queryset().filter(id=encargo_id).first()
+
+    def get_encargo_for_update(self, encargo_id: int) -> Optional[Encargo]:
+        # Sin select_related para evitar error de PostgreSQL con FOR UPDATE sobre outer joins anulables
+        return Encargo.objects.select_for_update().filter(id=encargo_id).first()
 
     def create_encargo(
         self,
         *,
         cliente_id: int,
+        tipo_encargo: str,
+        cantidad: int,
         descripcion: str,
         etiqueta_contenido: str,
-        diseno_reservado: Optional[Diseno],
+        diseno_reservado_id: Optional[int],
     ) -> Encargo:
         encargo = Encargo.objects.create(
             cliente_id=cliente_id,
+            tipo_encargo=tipo_encargo,
+            cantidad=cantidad,
             descripcion=descripcion,
             etiqueta_contenido=etiqueta_contenido,
+            diseno_reservado_id=diseno_reservado_id,
             estado=Encargo.Estado.PENDIENTE,
-            diseno_reservado=diseno_reservado,
         )
-        return self.get_encargo_by_id(encargo.id)
+        return self._base_queryset().get(id=encargo.id)
 
     def save_encargo(self, encargo: Encargo) -> Encargo:
         encargo.save(update_fields=["estado", "productor"])
@@ -52,7 +59,7 @@ class EncargoRepository:
         *,
         cliente_id: Optional[int] = None,
     ) -> tuple[list[Encargo], int]:
-        qs = Encargo.objects.select_related("cliente", "productor", "diseno_reservado")
+        qs = self._base_queryset()
 
         if cliente_id is not None:
             qs = qs.filter(cliente_id=cliente_id)
