@@ -1,0 +1,111 @@
+upstream django_upstream {
+    server backend-django:8000;
+}
+
+upstream flask_upstream {
+    server backend-flask:5000;
+}
+
+upstream frontend_upstream {
+    server frontend:80;
+}
+
+upstream frontend_admin_upstream {
+    server frontend-admin:80;
+}
+
+server {
+    listen 80 default_server;
+    server_name ${DOMAIN} localhost;
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location ^~ /media/ {
+        alias /var/www/media/;
+    }
+
+    location ~ ^/api/ferias/[^/]+/conteos {
+        proxy_pass http://django_upstream;
+        proxy_set_header Host              backend.${DOMAIN};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        proxy_pass http://frontend_upstream;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 80;
+    server_name admin.${DOMAIN};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location ^~ /media/ {
+        alias /var/www/media/;
+    }
+
+    location / {
+        proxy_pass http://frontend_admin_upstream;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 80;
+    server_name backend.${DOMAIN};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location ^~ /media/ {
+        alias /var/www/media/;
+    }
+
+    location / {
+        proxy_pass http://django_upstream;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+
+server {
+    listen 80;
+    server_name servicios.${DOMAIN};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location ~ ^/api/ferias/[^/]+/conteos {
+        proxy_pass http://django_upstream;
+        proxy_set_header Host              backend.${DOMAIN};
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        proxy_pass http://flask_upstream;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

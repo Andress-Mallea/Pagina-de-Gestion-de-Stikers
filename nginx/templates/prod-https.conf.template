@@ -42,17 +42,15 @@ server {
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "DENY" always;
 
-    # Respaldo por si se referencian imágenes /media/ de forma relativa
     location ^~ /media/ {
         alias /var/www/media/;
         expires 30d;
         add_header Cache-Control "public, max-age=2592000";
     }
 
-    # Prioridad explícita si alguna ruta /api llegara al origen principal
     location ~ ^/api/ferias/[^/]+/conteos {
         proxy_pass http://django_upstream;
-        proxy_set_header Host              $host;
+        proxy_set_header Host              backend.${DOMAIN};
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -95,7 +93,7 @@ server {
     }
 }
 
-# 4. Backend Django (Auth RS256, Catálogo, Media, Conteos, Encargos): https://backend.tudominio.com
+# 4. Backend Django: https://backend.tudominio.com
 server {
     listen 443 ssl http2;
     server_name backend.${DOMAIN};
@@ -107,7 +105,6 @@ server {
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
 
-    # Imágenes subidas a Django servidas directo por Nginx desde volumen compartido
     location ^~ /media/ {
         alias /var/www/media/;
         expires 30d;
@@ -125,7 +122,7 @@ server {
     }
 }
 
-# 5. Backend Flask (Ferias, POS, Finanzas, Auditoría): https://servicios.tudominio.com
+# 5. Backend Flask: https://servicios.tudominio.com
 server {
     listen 443 ssl http2;
     server_name servicios.${DOMAIN};
@@ -137,10 +134,9 @@ server {
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
     add_header X-Content-Type-Options "nosniff" always;
 
-    # Bloquea por seguridad cualquier intento de llegar a conteos por Flask
     location ~ ^/api/ferias/[^/]+/conteos {
         proxy_pass http://django_upstream;
-        proxy_set_header Host              $host;
+        proxy_set_header Host              backend.${DOMAIN};
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
