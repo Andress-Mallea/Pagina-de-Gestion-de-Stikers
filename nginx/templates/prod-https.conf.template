@@ -17,7 +17,7 @@ upstream frontend_admin_upstream {
 # 1. Redirección global HTTP -> HTTPS (manteniendo desafío ACME de Certbot)
 server {
     listen 80;
-    server_name ${DOMAIN} admin.${DOMAIN} backend.${DOMAIN} servicios.${DOMAIN};
+    server_name ${APP_DOMAIN} ${ADMIN_DOMAIN} ${BACKEND_DOMAIN} ${SERVICES_DOMAIN};
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
@@ -28,13 +28,14 @@ server {
     }
 }
 
-# 2. App principal React: https://tudominio.com
+# 2. App principal React
 server {
-    listen 443 ssl http2;
-    server_name ${DOMAIN};
+    listen 443 ssl;
+    http2 on;
+    server_name ${APP_DOMAIN};
 
-    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/stickers-prod/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/stickers-prod/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers off;
 
@@ -50,7 +51,7 @@ server {
 
     location ~ ^/api/ferias/[^/]+/conteos {
         proxy_pass http://django_upstream;
-        proxy_set_header Host              backend.${DOMAIN};
+        proxy_set_header Host              ${BACKEND_DOMAIN};
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -65,13 +66,14 @@ server {
     }
 }
 
-# 3. Panel de administración propio React: https://admin.tudominio.com
+# 3. Panel de administración propio React
 server {
-    listen 443 ssl http2;
-    server_name admin.${DOMAIN};
+    listen 443 ssl;
+    http2 on;
+    server_name ${ADMIN_DOMAIN};
 
-    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/stickers-prod/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/stickers-prod/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
@@ -93,13 +95,14 @@ server {
     }
 }
 
-# 4. Backend Django: https://backend.tudominio.com
+# 4. Backend Django (Auth RS256, Catálogo, Media, Conteos, Encargos)
 server {
-    listen 443 ssl http2;
-    server_name backend.${DOMAIN};
+    listen 443 ssl;
+    http2 on;
+    server_name ${BACKEND_DOMAIN};
 
-    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/stickers-prod/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/stickers-prod/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
@@ -122,13 +125,14 @@ server {
     }
 }
 
-# 5. Backend Flask: https://servicios.tudominio.com
+# 5. Backend Flask (Ferias, POS, Finanzas, Auditoría)
 server {
-    listen 443 ssl http2;
-    server_name servicios.${DOMAIN};
+    listen 443 ssl;
+    http2 on;
+    server_name ${SERVICES_DOMAIN};
 
-    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/stickers-prod/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/stickers-prod/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
@@ -136,7 +140,7 @@ server {
 
     location ~ ^/api/ferias/[^/]+/conteos {
         proxy_pass http://django_upstream;
-        proxy_set_header Host              backend.${DOMAIN};
+        proxy_set_header Host              ${BACKEND_DOMAIN};
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;

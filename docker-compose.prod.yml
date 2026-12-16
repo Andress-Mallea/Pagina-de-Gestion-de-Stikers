@@ -85,8 +85,8 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_DJANGO_API_URL: https://backend.${DOMAIN:?DOMAIN es obligatorio}
-        VITE_FLASK_API_URL: https://servicios.${DOMAIN:?DOMAIN es obligatorio}
+        VITE_DJANGO_API_URL: https://${BACKEND_DOMAIN:?BACKEND_DOMAIN es obligatorio}
+        VITE_FLASK_API_URL: https://${SERVICES_DOMAIN:?SERVICES_DOMAIN es obligatorio}
         VITE_APP_MODE: all
     container_name: stickers_frontend
     restart: unless-stopped
@@ -97,8 +97,8 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_DJANGO_API_URL: https://backend.${DOMAIN:?DOMAIN es obligatorio}
-        VITE_FLASK_API_URL: https://servicios.${DOMAIN:?DOMAIN es obligatorio}
+        VITE_DJANGO_API_URL: https://${BACKEND_DOMAIN:?BACKEND_DOMAIN es obligatorio}
+        VITE_FLASK_API_URL: https://${SERVICES_DOMAIN:?SERVICES_DOMAIN es obligatorio}
         VITE_APP_MODE: admin
     container_name: stickers_frontend_admin
     restart: unless-stopped
@@ -113,7 +113,10 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      DOMAIN: ${DOMAIN:?DOMAIN es obligatorio}
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN es obligatorio}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?ADMIN_DOMAIN es obligatorio}
+      BACKEND_DOMAIN: ${BACKEND_DOMAIN:?BACKEND_DOMAIN es obligatorio}
+      SERVICES_DOMAIN: ${SERVICES_DOMAIN:?SERVICES_DOMAIN es obligatorio}
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/templates/${NGINX_TEMPLATE:-prod-https.conf.template}:/etc/nginx/templates/default.conf.template:ro
