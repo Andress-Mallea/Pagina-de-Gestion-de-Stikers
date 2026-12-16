@@ -29,3 +29,5 @@ dist/
 .DS_Store
 Thumbs.db
 backend-django/media/
+.env.prod
+.env.prod
