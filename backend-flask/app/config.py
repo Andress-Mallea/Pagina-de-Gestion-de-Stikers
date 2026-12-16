@@ -3,8 +3,7 @@ import os
 
 class Config:
     SECRET_KEY = os.getenv("FLASK_SECRET_KEY", "dev-flask-secret-key")
-    DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
-
+    DEBUG = os.getenv("FLASK_DEBUG", "false").strip().lower() in {"1", "true", "yes"}
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "DATABASE_URL",
         "postgresql://stickers_app:cambia_esta_clave_en_local@db:5432/stickers_ferias",
