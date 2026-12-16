@@ -2,7 +2,7 @@ import json
 from urllib.parse import urlencode
 
 from django.conf import settings
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.identidad.dtos import ExchangeCodeDTO, LoginDTO, RegisterDTO
@@ -98,7 +98,7 @@ def refresh_view(request):
 @require_roles()
 def logout_view(request):
     get_auth_service().logout(request.auth_user.id)
-    response = JsonResponse({}, status=204)
+    response = HttpResponse(status=204)
     response.delete_cookie(
         REFRESH_COOKIE_NAME,
         path="/api/auth",
