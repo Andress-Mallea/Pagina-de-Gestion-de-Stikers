@@ -6,15 +6,22 @@ __pycache__/
 .pytest_cache/
 .coverage
 
-# Secretos y entorno local
+# Secretos y entorno local / producción
+.env.prod
 .env
+.env.prod
+.env.*.local
+frontend/.env
 secrets/*.pem
 
-# Archivos temporales de inspección
+# Archivos temporales de inspección y logs
 estructura.md
 estructura_backends.md
 backend_final.md
 proyecto_dump.md
+contexto-devops.txt
+estado-devops*.txt
+logs-*.txt
 
 # Frontend / sistema
 node_modules/

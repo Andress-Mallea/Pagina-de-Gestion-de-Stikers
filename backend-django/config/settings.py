@@ -91,3 +91,29 @@ MEDIA_ROOT = BASE_DIR / "media"
 DISENO_IMAGEN_MAX_BYTES = int(os.getenv("DISENO_IMAGEN_MAX_BYTES", str(5 * 1024 * 1024)))
 DISENO_IMAGEN_ALLOWED_MIMES = frozenset({"image/jpeg", "image/png", "image/webp"})
 DISENO_IMAGEN_ALLOWED_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
+# === Seguridad detrás de Nginx TLS y validación estricta en producción ===
+USE_X_FORWARDED_HOST = True
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "Lax")
+
+if not DEBUG:
+    _required_prod = {
+        "DJANGO_SECRET_KEY": SECRET_KEY,
+        "INTERNAL_API_SECRET": INTERNAL_API_SECRET,
+        "GITHUB_CLIENT_ID": GITHUB_CLIENT_ID,
+        "GITHUB_CLIENT_SECRET": GITHUB_CLIENT_SECRET,
+        "GOOGLE_CLIENT_ID": GOOGLE_CLIENT_ID,
+        "GOOGLE_CLIENT_SECRET": GOOGLE_CLIENT_SECRET,
+    }
+    _invalid = [
+        k for k, v in _required_prod.items()
+        if not v or v.startswith("dev-") or v.startswith("cambia_") or v.startswith("pendiente_")
+    ]
+    if _invalid:
+        raise RuntimeError(
+            f"Faltan variables críticas de producción en Django o mantienen valores de ejemplo: {', '.join(_invalid)}"
+        )
+
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True

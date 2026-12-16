@@ -579,11 +579,25 @@ def run_seed(n: int, seed_value: int, do_truncate: bool) -> None:
                     estado = estados_encargo[i % 5]
                     cli_id = 5 if i <= 25 else rng.randint(cliente_min_id, cliente_max_id)
                     prod_id = "\\N" if estado == "PENDIENTE" else str(prod_ids[i % len(prod_ids)])
-                    diseno_res = str((i % n) + 1) if i % 3 == 0 else "\\N"
+                    es_existente = (i % 3 == 0)
+                    tipo_encargo = "EXISTENTE" if es_existente else "NUEVO"
+                    diseno_res = str((i % n) + 1) if es_existente else "\\N"
+                    cantidad = str(rng.randint(1, 5))
                     creado = (BASE_DT + timedelta(minutes=i * 5)).isoformat()
                     desc = f"Encargo personalizado tematico #{i:06d} con acabado laminado mate"
                     # RN-12: solo encargos APTO persisten en BD
-                    yield (str(i), desc, "APTO", estado, creado, str(cli_id), diseno_res, prod_id)
+                    yield (
+                        str(i),
+                        desc,
+                        "APTO",
+                        estado,
+                        creado,
+                        str(cli_id),
+                        diseno_res,
+                        prod_id,
+                        tipo_encargo,
+                        cantidad,
+                    )
 
             c = copy_rows(
                 cur,
@@ -597,6 +611,8 @@ def run_seed(n: int, seed_value: int, do_truncate: bool) -> None:
                     "cliente_id",
                     "diseno_reservado_id",
                     "productor_id",
+                    "tipo_encargo",
+                    "cantidad",
                 ),
                 gen_encargos(),
             )

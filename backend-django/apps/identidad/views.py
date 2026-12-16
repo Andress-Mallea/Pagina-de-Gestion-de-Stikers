@@ -26,6 +26,13 @@ def _parse_json_body(request) -> dict:
     return data
 
 
+def _get_client_ip(request) -> str:
+    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if forwarded_for:
+        return forwarded_for.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR", "unknown")
+
+
 def _attach_refresh_cookie(response: JsonResponse, refresh_token: str) -> JsonResponse:
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
@@ -33,7 +40,7 @@ def _attach_refresh_cookie(response: JsonResponse, refresh_token: str) -> JsonRe
         max_age=settings.JWT_REFRESH_TTL_DAYS * 24 * 3600,
         httponly=True,
         secure=settings.COOKIE_SECURE,
-        samesite="Lax",
+        samesite=settings.COOKIE_SAMESITE,
         path="/api/auth",
     )
     return response
@@ -50,7 +57,7 @@ def register_view(request):
 @require_POST
 def login_view(request):
     dto = LoginDTO.from_dict(_parse_json_body(request))
-    client_ip = request.META.get("REMOTE_ADDR", "unknown")
+    client_ip = _get_client_ip(request)
     result = get_auth_service().login(dto, client_ip=client_ip)
     response = JsonResponse({"usuario": result.usuario, "access_token": result.access_token}, status=200)
     return _attach_refresh_cookie(response, result.refresh_token)
@@ -92,7 +99,11 @@ def refresh_view(request):
 def logout_view(request):
     get_auth_service().logout(request.auth_user.id)
     response = JsonResponse({}, status=204)
-    response.delete_cookie(REFRESH_COOKIE_NAME, path="/api/auth")
+    response.delete_cookie(
+        REFRESH_COOKIE_NAME,
+        path="/api/auth",
+        samesite=settings.COOKIE_SAMESITE,
+    )
     return response
 
 
