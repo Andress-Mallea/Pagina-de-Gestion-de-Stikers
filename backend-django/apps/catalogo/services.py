@@ -89,8 +89,9 @@ class CatalogoService:
             autor_id=actor.id,
             tipo_demanda=dto.tipo_demanda,
             stock_actual=dto.stock_actual,
-            stock_minimo=stock_minimo,
+            stock_minimo=stock_minimo,  
             es_pieza_clave=dto.es_pieza_clave,
+            imagen=dto.imagen,
         )
         return serialize_diseno_interno(diseno)
 
@@ -118,7 +119,8 @@ class CatalogoService:
             diseno.es_pieza_clave = dto.es_pieza_clave
         if dto.activo is not None:
             diseno.activo = dto.activo
-
+        if dto.imagen is not None:
+            diseno.imagen = dto.imagen
         updated = self.repo.save_diseno(diseno)
         return serialize_diseno_interno(updated)
 

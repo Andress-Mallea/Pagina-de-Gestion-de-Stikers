@@ -27,7 +27,7 @@ class Diseno(models.Model):
     class TipoDemanda(models.TextChoices):
         REGULAR = "REGULAR", "Regular"
         FAVORITO = "FAVORITO", "Favorito"
-
+    
     id = models.BigAutoField(primary_key=True)
     titulo = models.CharField(max_length=150)
     categoria = models.ForeignKey(CategoriaProducto, on_delete=models.PROTECT, related_name="disenos")
@@ -39,7 +39,7 @@ class Diseno(models.Model):
     es_pieza_clave = models.BooleanField(default=False)
     activo = models.BooleanField(default=True)
     creado_en = models.DateTimeField(auto_now_add=True)
-
+    imagen = models.ImageField(upload_to="disenos/", null=True, blank=True)
     class Meta:
         db_table = "disenos"
         constraints = [

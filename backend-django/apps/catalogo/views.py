@@ -1,5 +1,6 @@
+from io import BytesIO
 import json
-
+from django.http.multipartparser import MultiPartParser
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_GET, require_http_methods
 
@@ -31,7 +32,27 @@ def _parse_json_body(request) -> dict:
     if not isinstance(data, dict):
         raise ValidationError("El cuerpo JSON debe ser un objeto.", "JSON_INVALIDO")
     return data
+def _extract_payload_and_files(request) -> tuple[dict, dict]:
+    content_type = (request.content_type or "").lower()
+    if content_type.startswith("multipart/form-data"):
+        if request.method == "POST":
+            return request.POST.dict(), request.FILES
+        post_data, files_data = MultiPartParser(
+            request.META,
+            BytesIO(request.body),
+            request.upload_handlers,
+        ).parse()
+        return post_data.dict(), files_data
 
+    if not request.body:
+        return {}, {}
+    try:
+        parsed = json.loads(request.body.decode("utf-8"))
+    except ValueError as exc:
+        raise ValidationError("El cuerpo JSON es inválido.", "JSON_INVALIDO") from exc
+    if not isinstance(parsed, dict):
+        raise ValidationError("El cuerpo JSON debe ser un objeto.", "JSON_INVALIDO")
+    return parsed, {}
 
 @require_GET
 def catalogo_publico_view(request):
@@ -51,7 +72,8 @@ def _list_disenos(request):
 
 @require_roles("PRODUCTOR", "GESTOR_INVENTARIO")
 def _create_diseno(request):
-    dto = CreateDisenoDTO.from_dict(_parse_json_body(request))
+    data, files = _extract_payload_and_files(request)
+    dto = CreateDisenoDTO.from_request_data(data, files)
     created = get_catalogo_service().create_diseno(dto, actor=request.auth_user)
     return JsonResponse(created, status=201)
 
@@ -70,8 +92,8 @@ def _get_diseno(request, diseno_id: int):
 
 @require_roles("PRODUCTOR", "GESTOR_INVENTARIO", "ADMIN")
 def _patch_diseno(request, diseno_id: int):
-    # ADMIN entra para recibir 403 AUTORIA_SIN_CONSENTIMIENTO si no tiene permiso del autor (RN-01)
-    dto = UpdateDisenoDTO.from_dict(_parse_json_body(request))
+    data, files = _extract_payload_and_files(request)
+    dto = UpdateDisenoDTO.from_request_data(data, files)
     updated = get_catalogo_service().update_diseno(diseno_id, dto, actor=request.auth_user)
     return JsonResponse(updated, status=200)
 
